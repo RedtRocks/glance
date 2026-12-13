@@ -90,10 +90,11 @@
 :root[data-look='wollo'] :is(.markup-layer, .pdf-page, .textLayer) :is(b, strong) {
   font-weight: revert;
 }
+/* The ring follows each control's own corners; setting a radius here turned pill buttons
+   and square thumbnails into other shapes whenever they took keyboard focus. */
 :root[data-look='wollo'] :focus-visible {
   outline: 2px solid var(--violet);
   outline-offset: 2px;
-  border-radius: var(--radius);
 }
 :root[data-look='wollo'][data-theme='dark'] :focus-visible {
   outline-color: var(--accent);
@@ -572,6 +573,13 @@
   margin: 12px 12px 0;
   border: 0;
   border-radius: 20px;
+}
+/* Bars under the toolbar line up with it and with the panels, 16px apart like they are. */
+:root[data-look='wollo'] .chrome > .infobar {
+  margin: 16px 0 0;
+}
+:root[data-look='wollo'][data-platform='web'] .chrome > .infobar {
+  margin: 0 0 16px;
 }
 :root[data-look='wollo'] .markup-toolbar {
   height: 56px;

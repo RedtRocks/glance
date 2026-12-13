@@ -308,8 +308,12 @@ export async function windowLabel(): Promise<string> {
   return getCurrentWindow().label
 }
 
-export async function windowMaterial(): Promise<'mica' | 'solid'> {
-  return isTauri ? invoke<'mica' | 'solid'>('window_material') : 'solid'
+/**
+ * Fits the window to the look: Wollo gets a solid window in its own background colour,
+ * the Windows look keeps Mica where available. Resolves to the material now in use.
+ */
+export async function setWindowLook(wollo: boolean, dark: boolean): Promise<'mica' | 'solid'> {
+  return isTauri ? invoke<'mica' | 'solid'>('set_window_look', { wollo, dark }) : 'solid'
 }
 
 /** True in the Microsoft Store (MSIX) build, which the Store keeps up to date. */
