@@ -701,6 +701,10 @@ select optgroup {
   inset: 0;
   overflow: auto;
   outline: none;
+  /* Fit Width sizes pages to the width left beside the scrollbar. Without a reserved gutter,
+     a page that only just overflows brings the scrollbar in, shrinks to fit, loses the
+     scrollbar, grows again, and so on, many times a second. */
+  scrollbar-gutter: stable;
 }
 /* A finger scrolls; pinches zoom the document, not the whole app (ui/touchGestures.ts). */
 body,

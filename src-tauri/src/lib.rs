@@ -68,6 +68,29 @@ fn flatpak() -> bool {
     flatpak_id().is_some()
 }
 
+/// Matches the window to the chosen look. Wollo paints flat, opaque panels, so Mica only
+/// tinted the title bar and showed through at the edges while resizing; it gets a solid
+/// window in the look's own background colour instead. Returns the material now in use.
+#[tauri::command]
+fn set_window_look(window: tauri::Window, wollo: bool, dark: bool) -> &'static str {
+    // Only the main window has a transparent backdrop; others are already solid.
+    if window.label() != "main" {
+        return window_material();
+    }
+    if wollo {
+        #[cfg(windows)]
+        {
+            let _ = window_vibrancy::clear_mica(&window);
+        }
+        MICA.store(false, Ordering::Relaxed);
+        let color = if dark { tauri::window::Color(14, 13, 18, 255) } else { tauri::window::Color(255, 255, 255, 255) };
+        let _ = window.set_background_color(Some(color));
+    } else if !MICA.load(Ordering::Relaxed) {
+        apply_backdrop(&window);
+    }
+    window_material()
+}
+
 fn apply_backdrop(window: &tauri::Window) {
     #[cfg(windows)]
     {
@@ -100,10 +123,9 @@ pub fn run() {
                 let p = std::path::Path::new(&a);
                 if p.is_relative() { std::path::Path::new(&cwd).join(p).to_string_lossy().into_owned() } else { a }
             }));
-            if let Some(win) = app.get_window("main") {
-                let _ = win.unminimize();
-                let _ = win.set_focus();
-            }
+            // The user started Glance. If an AI app started it first, the window is still
+            // hidden, so show it (unminimize and focus alone leave it invisible).
+            mcp::show_for_user(app);
             if let Some(action) = action {
                 explorer::enqueue(app, action, files);
             } else if !files.is_empty() {
@@ -147,6 +169,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             window_material,
+            set_window_look,
             store_package,
             flatpak,
             commands::probe,

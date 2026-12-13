@@ -195,6 +195,13 @@ pub fn mcp_launched_hidden(hub: tauri::State<'_, Hub>) -> bool {
 /// A tool asked to show Glance: from now on it stays open like a normal launch.
 #[tauri::command]
 pub fn mcp_show(app: AppHandle) {
+    show_for_user(&app);
+}
+
+/// Shows the main window for good. Also used when the user opens Glance (or a file from
+/// File Explorer) while it runs hidden for an AI app: without this the launch was forwarded
+/// to the hidden window and nothing appeared, and Glance quit when the AI app disconnected.
+pub fn show_for_user(app: &AppHandle) {
     app.state::<Hub>().hidden_launch.store(false, Ordering::SeqCst);
     if let Some(win) = app.get_window("main") {
         let _ = win.show();

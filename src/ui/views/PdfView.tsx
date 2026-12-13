@@ -106,14 +106,15 @@ function PdfScroller({ doc }: { doc: PdfDoc }) {
       }
       if (p.offsetTop <= probe) doc.current.value = Number(p.dataset.page)
     }
-    if (top) anchor.current = { page: Number(top.dataset.page), frac: (el.scrollTop - top.offsetTop) / top.offsetHeight }
+    // Measured from PAD above the page, where opening a file and page jumps put it.
+    if (top) anchor.current = { page: Number(top.dataset.page), frac: (el.scrollTop + PAD - top.offsetTop) / top.offsetHeight }
   }
 
   useLayoutEffect(() => {
     const el = scroller.current
     if (!el || mode === 'single') return
     const target = el.querySelector<HTMLElement>(`[data-page="${anchor.current.page}"]`)
-    if (target) el.scrollTop = target.offsetTop + anchor.current.frac * target.offsetHeight
+    if (target) el.scrollTop = target.offsetTop - PAD + anchor.current.frac * target.offsetHeight
   }, [scale, mode])
 
   // Explicit navigation (page controls, sidebar, search, shortcuts).
