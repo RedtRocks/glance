@@ -127,6 +127,10 @@ export function App() {
   useEffect(() => {
     document.documentElement.dataset.look = look
   }, [look])
+  useEffect(() => {
+    if (!platform.isTauri) return
+    void platform.setWindowLook(look === 'wollo', dark).then((m) => (document.documentElement.dataset.material = m))
+  }, [look, dark])
   // Window colours from Settings → Customise, written over the look's own colours. The
   // gradient and grain paint the window behind the chrome (data-gradient in app.css).
   const { colours, strength, grain } = settings.value
@@ -144,7 +148,6 @@ export function App() {
 
   // Files from the command line (Open with, Send to), later launches, and new windows.
   useEffect(() => {
-    void platform.windowMaterial().then((m) => (document.documentElement.dataset.material = m))
     const fromHash = /open=([^&]+)/.exec(location.hash)
     const hashFiles: string[] = fromHash ? JSON.parse(decodeURIComponent(fromHash[1])) : []
     // Last session's tabs first, so a file Glance was launched with ends up in front.

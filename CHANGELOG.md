@@ -7,6 +7,9 @@ What changed in each version of Glance, newest first. Downloads for every versio
 ## New in 0.7.1
 
 - **Safer with untrusted files and websites.** Websites shown in the Ask AI sidebar can no longer reach the files on your PC. A 3D model that wants textures from the web now asks first, and a comic book (.cbz) page too large to be real warns you before it opens.
+- **Glance opens again after an AI app used it.** When Claude or another AI app had started Glance in the background, opening a file from File Explorer did nothing: the file went to Glance's hidden window. Now the window appears and the file opens.
+- **No more flickering when a page only just fits.** A PDF whose page was almost exactly as tall as the window could shrink and grow many times a second as the scroll bar came and went. It now stays still.
+- **Smoother Wollo look.** The window no longer shows a tinted Windows backdrop behind the Wollo design, buttons keep their round shape when you move through them with the keyboard, the "Make Glance your default viewer?" bar lines up with the toolbar, and a PDF opens with its usual margin above the first page.
 
 ## New in 0.7.0
 
