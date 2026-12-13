@@ -349,8 +349,9 @@
   color: var(--ink);
 }
 :root[data-look='wollo'] .tb-button.pressed {
-  background: var(--ink);
-  color: var(--on-ink);
+  background: var(--bg-solid);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--stroke);
 }
 /* In the desktop app the toolbar is a pill bar of its own, close under the tabs and set
    off from the panels below by the same 16px gutter that separates the panels. */
@@ -455,9 +456,66 @@
 
 /* The desktop app's start screen sits in the same rounded panel as an open document. */
 :root[data-look='wollo'] .welcome {
+  gap: 20px;
   margin: 0 16px 16px;
   border-radius: 20px;
   background: var(--subtle);
+}
+/* The website's hero: big type, the kinds of file as colour pills, a big ink button. */
+:root[data-look='wollo'] .welcome img {
+  width: 72px;
+  height: 72px;
+}
+:root[data-look='wollo'] .welcome h1 {
+  font-size: 56px;
+  line-height: 60px;
+  letter-spacing: -1.5px;
+}
+:root[data-look='wollo'] .welcome p {
+  max-width: 460px;
+  font-size: 17px;
+  line-height: 26px;
+  text-align: center;
+}
+:root[data-look='wollo'] .welcome .btn.primary {
+  min-height: 56px;
+  padding: 0 32px;
+  font-size: 17px;
+}
+:root[data-look='wollo'] .welcome .hint {
+  font-size: 13px;
+  line-height: 20px;
+}
+.welcome-kinds {
+  display: none;
+}
+:root[data-look='wollo'] .welcome-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  max-width: 560px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+:root[data-look='wollo'] .welcome-kinds li {
+  padding: 6px 14px;
+  border-radius: 9999px;
+  font-size: 14px;
+  color: #0a0a0a;
+}
+.welcome-kinds .yellow {
+  background: var(--yellow);
+}
+.welcome-kinds .pink {
+  background: var(--pink);
+}
+.welcome-kinds .lilac {
+  background: #c9b5ff;
+}
+.welcome-kinds .orange {
+  background: var(--orange);
 }
 /* Links and selected text in documents take the violet, not Fluent's blue. */
 :root[data-look='wollo'] .pdf-link:hover {
@@ -483,10 +541,10 @@
   justify-content: center;
   gap: 2px;
   margin: 16px auto 8px;
-  padding: 3px;
+  padding: 4px;
   border: 0;
   border-radius: 9999px;
-  box-shadow: inset 0 0 0 1px var(--ink);
+  background: var(--bg-solid);
 }
 :root[data-look='wollo'] .sidebar-tabs button {
   display: grid;
@@ -496,19 +554,23 @@
   border: 0;
   border-radius: 9999px;
   background: transparent;
-  color: var(--ink);
+  color: var(--text-2);
 }
+/* Selected tabs and pressed buttons are soft pills with a hairline, like the active file tab. */
 :root[data-look='wollo'] .sidebar-tabs button[aria-selected='true'] {
-  background: var(--ink);
-  color: var(--on-ink);
+  background: var(--subtle);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--stroke);
 }
 :root[data-look='wollo'] .thumb.selected {
   background: transparent;
 }
+:root[data-look='wollo'] :is(.thumb-canvas, .thumb-img) {
+  border-radius: 6px;
+}
 :root[data-look='wollo'] .thumb.current :is(.thumb-canvas, .thumb-img) {
-  outline: 3px solid var(--violet);
-  outline-offset: 2px;
-  border-radius: 4px;
+  outline: 2px solid var(--violet);
+  outline-offset: 3px;
 }
 :root[data-look='wollo'][data-theme='dark'] .thumb.current :is(.thumb-canvas, .thumb-img) {
   outline-color: var(--accent);
@@ -546,12 +608,44 @@
   border: 0;
   background: transparent;
 }
+/* Buttons as wide as their words, not Windows' two equal halves. */
+:root[data-look='wollo'] .modal-footer .btn {
+  flex: none;
+  min-width: 120px;
+  max-width: none;
+}
+/* Tab switchers in dialogs (Settings) are a pill, like the sidebar's. */
+:root[data-look='wollo'] .segmented {
+  display: inline-flex;
+  align-self: flex-start;
+  gap: 2px;
+  padding: 4px;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--subtle);
+}
+:root[data-look='wollo'] .segmented button {
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 9999px;
+  color: var(--text-2);
+}
+:root[data-look='wollo'] .segmented button[aria-selected='true'] {
+  background: var(--bg-solid);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--stroke);
+}
+:root[data-look='wollo'] .modal .settings-card {
+  border: 0;
+  border-radius: 20px;
+  background: var(--subtle);
+}
 :root[data-look='wollo'] .btn {
   min-height: 44px;
   height: auto;
   padding: 0 20px;
   border: 0;
-  border-radius: 10px;
+  border-radius: 9999px;
   background: var(--bg-solid);
   box-shadow: inset 0 0 0 1px var(--stroke);
 }

@@ -6,6 +6,7 @@ What changed in each version of Glance, newest first. Downloads for every versio
 
 ## New in 0.7.1
 
+- **A calmer Wollo look.** The start screen gets the website's big headline, the kinds of file Glance opens as colour pills, and a large round Open button. Selected sidebar tabs and pressed toolbar buttons are soft white pills instead of heavy black ones, page thumbnails have rounded corners, and Settings has a pill tab switcher, borderless cards and a compact Done button.
 - **Safer with untrusted files and websites.** Websites shown in the Ask AI sidebar can no longer reach the files on your PC. A 3D model that wants textures from the web now asks first, and a comic book (.cbz) page too large to be real warns you before it opens.
 
 ## New in 0.7.0
