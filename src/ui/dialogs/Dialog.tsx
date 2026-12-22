@@ -22,7 +22,9 @@ export function Modal({ title, children, footer, onClose, wide, class: extra }: 
     const box = ref.current!
     // A field to fill in first, then the main button; never Cancel just because it comes first.
     const first = box.querySelector<HTMLElement>('.modal-body :is(input:not([type="radio"]), input:checked, select, textarea):not(:disabled)') ?? box.querySelector<HTMLElement>('button.primary:not(:disabled)') ?? box.querySelector<HTMLElement>(FOCUSABLE) ?? box
-    first.focus()
+    // On a touch screen focusing a field brings up the keyboard over the dialog, so only when typing is all it asks for.
+    const more = box.querySelectorAll('.modal-body :is(input, select, textarea, button, canvas)').length > 1
+    ;(more && matchMedia('(pointer: coarse)').matches ? box : first).focus()
     const key = (e: KeyboardEvent): void => {
       if (stack.at(-1) !== me) return
       if (e.key === 'Escape') {

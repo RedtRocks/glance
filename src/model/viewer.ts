@@ -209,7 +209,7 @@ export function statsOf(object: THREE.Object3D, clips: THREE.AnimationClip[]): M
   return s
 }
 
-export async function createViewer(canvas: HTMLCanvasElement, bytes: ArrayBuffer, name: string, opts: { resolve: Resolve; dark: boolean; web?: WebAssets }): Promise<ModelViewer> {
+export async function createViewer(canvas: HTMLCanvasElement, bytes: ArrayBuffer, name: string, opts: { resolve: Resolve; dark: boolean; bar: number; web?: WebAssets }): Promise<ModelViewer> {
   let redraw = () => {}
   const { object, clips } = await parseModel(bytes, name, opts.resolve, () => redraw(), opts.web)
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true, alpha: false })
@@ -278,7 +278,14 @@ export async function createViewer(canvas: HTMLCanvasElement, bytes: ArrayBuffer
   controls.enableDamping = true
   controls.autoRotateSpeed = 1.5
 
-  const distance = () => (radius / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2))) * 1.1
+  // `bar`: room at the bottom for the floating toolbar, so it never covers the model.
+  const distance = () => {
+    const w = canvas.clientWidth || 1
+    const h = canvas.clientHeight || 1
+    // The whole model fits the narrower side; phones are taller than wide.
+    const free = Math.min(w, Math.max(h - opts.bar, h / 2)) / h
+    return (radius / Math.sin(Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * free))) * 1.05
+  }
   const look = (dir: THREE.Vector3) => {
     const d = distance()
     camera.position.copy(dir.normalize().multiplyScalar(d))
@@ -408,6 +415,7 @@ export async function createViewer(canvas: HTMLCanvasElement, bytes: ArrayBuffer
     const h = canvas.clientHeight || 1
     renderer.setSize(w, h, false)
     camera.aspect = w / h
+    camera.setViewOffset(w, h, 0, Math.min(opts.bar, h / 2) / 2, w, h)
     camera.updateProjectionMatrix()
     dirty = true
   }
@@ -453,8 +461,10 @@ export async function createViewer(canvas: HTMLCanvasElement, bytes: ArrayBuffer
       applyBackdrop()
     },
     snapshot: () => {
+      // The picture has no toolbar, so the model goes in the middle.
+      camera.clearViewOffset()
       renderer.render(scene, camera)
-      return new Promise<Blob>((ok, fail) => canvas.toBlob((b) => (b ? ok(b) : fail(new Error('snapshot failed'))), 'image/png'))
+      return new Promise<Blob>((ok, fail) => canvas.toBlob((b) => (b ? ok(b) : fail(new Error('snapshot failed'))), 'image/png')).finally(resize)
     },
     resize,
     dispose: () => {

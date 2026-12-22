@@ -167,21 +167,26 @@ export function SettingsDialog() {
               ))}
             </select>
           </SettingsCard>
-          <SettingsCard icon="save" title={t('Save changes automatically')}
-            description={t('About ten seconds after you stop editing (at most once a minute), and right away when you switch to another app or tab or close the file. Every save keeps a version you can go back to (File → Browse Versions). JPEG images and documents with pending redactions are only saved when you choose Save.')}>
-            <Toggle checked={s.autosave} label={t('Save changes automatically')} onChange={(v) => updateSettings({ autosave: v })} />
-          </SettingsCard>
-          <SettingsCard icon="tabs" title={t('Reopen tabs on launch')}
-            description={t('Open the files you had open when Glance last closed, on the same page and zoom. Files that were moved or deleted are skipped.')}>
-            <Toggle checked={s.reopenTabs} label={t('Reopen tabs on launch')} onChange={(v) => updateSettings({ reopenTabs: v })} />
-          </SettingsCard>
+          {/* A browser can't save into the file or open it again on its own. */}
+          {platform.isTauri && (
+            <SettingsCard icon="save" title={t('Save changes automatically')}
+              description={t('About ten seconds after you stop editing (at most once a minute), and right away when you switch to another app or tab or close the file. Every save keeps a version you can go back to (File → Browse Versions). JPEG images and documents with pending redactions are only saved when you choose Save.')}>
+              <Toggle checked={s.autosave} label={t('Save changes automatically')} onChange={(v) => updateSettings({ autosave: v })} />
+            </SettingsCard>
+          )}
+          {platform.isTauri && (
+            <SettingsCard icon="tabs" title={t('Reopen tabs on launch')}
+              description={t('Open the files you had open when Glance last closed, on the same page and zoom. Files that were moved or deleted are skipped.')}>
+              <Toggle checked={s.reopenTabs} label={t('Reopen tabs on launch')} onChange={(v) => updateSettings({ reopenTabs: v })} />
+            </SettingsCard>
+          )}
           {platform.isTauri && (
             <SettingsCard icon="history" title={t('Recent files')}
               description={t('Keep a list of the files you opened, for the start screen and the File menu. It stays on this PC. Turning this off clears it.')}>
               <Toggle checked={s.recentFiles} label={t('Recent files')} onChange={(v) => updateSettings({ recentFiles: v })} />
             </SettingsCard>
           )}
-          {storeInstall.value ? null : (
+          {!platform.isTauri || storeInstall.value ? null : (
             <SettingsCard icon="info" title={t('Check for updates')}
               description={t('Once a day Glance asks GitHub whether a newer version exists and tells you. Nothing is downloaded or sent until you choose Download.')}>
               <Toggle checked={s.checkForUpdates} label={t('Check for updates')} onChange={(v) => updateSettings({ checkForUpdates: v })} />

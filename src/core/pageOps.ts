@@ -2,8 +2,9 @@
  * PDF page management on raw bytes (pdf-lib). Every function returns new bytes and
  * leaves document-level data (outline, metadata, forms) intact.
  */
-import { PDFDocument, PDFName, PDFNumber, degrees, type PDFPage } from '@cantoo/pdf-lib'
+import { PDFDocument, PDFName, PDFNumber, concatTransformationMatrix, degrees, drawObject, popGraphicsState, pushGraphicsState, type PDFPage } from '@cantoo/pdf-lib'
 import { t } from '../i18n'
+import { jpegOrientation, uprightMatrix } from './jpeg'
 import { loadForEditing } from './pdfLoad'
 
 async function load(bytes: Uint8Array): Promise<PDFDocument> {
@@ -132,8 +133,12 @@ async function addImagePages(doc: PDFDocument, images: ImageInput[], at: number)
   for (const img of images) {
     const embedded = img.type === 'png' ? await doc.embedPng(img.bytes) : await doc.embedJpg(img.bytes)
     const scale = img.dpi ? 72 / img.dpi : 1
-    const page = doc.insertPage(pos++, [embedded.width * scale, embedded.height * scale])
-    page.drawImage(embedded, { x: 0, y: 0, width: embedded.width * scale, height: embedded.height * scale })
+    // PDF ignores EXIF, so a phone photo is turned here; its JPEG data stays untouched.
+    const turn = img.type === 'jpg' ? jpegOrientation(img.bytes) : 1
+    const [w, h] = turn >= 5 ? [embedded.height * scale, embedded.width * scale] : [embedded.width * scale, embedded.height * scale]
+    const page = doc.insertPage(pos++, [w, h])
+    const name = page.node.newXObject('Image', embedded.ref)
+    page.pushOperators(pushGraphicsState(), concatTransformationMatrix(...uprightMatrix(turn, w, h)), drawObject(name), popGraphicsState())
   }
 }
 

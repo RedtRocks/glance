@@ -11,6 +11,7 @@ import { MenuItems, menusFor, visibleEntries } from '../MenuBar'
 import { sidebarBody } from '../sidebar/Sidebar'
 import { bytes } from '../InspectorPane'
 import { Icon } from '../Icon'
+import { KindIcon } from '../KindIcon'
 import type { IconName } from '../icons'
 import { Sheet } from './Sheet'
 import { t } from '../../i18n'
@@ -133,7 +134,7 @@ export function PhoneDock({ doc }: { doc: Doc }) {
   return (
     <nav class="phone-dock" aria-label={t('Tools')}>
       {paged && <DockButton icon="grid" label={t('Pages')} onClick={() => (phoneSheet.value = 'pages')} />}
-      {doc.kind === 'pdf' && <DockButton icon="search" label={t('Search')} pressed={findOpen.value} onClick={() => (findOpen.value = !findOpen.value)} />}
+      {canFind(doc) && <DockButton icon="search" label={t('Search')} pressed={findOpen.value} onClick={() => (findOpen.value = !findOpen.value)} />}
       {doc.kind === 'image' && !paged && <DockButton icon="rotateLeft" label={t('Rotate')} onClick={() => void runCommand('tools.rotateLeft')} />}
       {(doc.kind === 'pdf' || doc.kind === 'image') && isVisible('tools.markup') && <DockButton icon="pen" label={t('Markup')} onClick={() => void runCommand('tools.markup')} />}
       {doc.kind === 'image' && isVisible('tools.adjustColor') && <DockButton icon="adjustColor" label={t('Adjust')} onClick={() => void runCommand('tools.adjustColor')} />}
@@ -230,7 +231,7 @@ function FilesSheet() {
       {docs.value.map((d) => (
         <div key={d.id} class={`file-row ${d.id === activeId.value ? 'active' : ''}`}>
           <button class="file-row-main" onClick={() => (closeSheet(), (activeId.value = d.id))}>
-            <Icon name={d.kind === 'image' ? 'image' : d.kind === 'model' ? 'cube' : 'document'} size={24} />
+            <KindIcon name={d.name.value} size={24} />
             <span>{d.name.value}</span>
           </button>
           <button class="phone-icon" aria-label={t('Close {name}', { name: d.name.value })} onClick={() => void closeDoc(d)}>
