@@ -83,11 +83,11 @@
   font-weight: 400;
   background: var(--bg-solid);
 }
-:root[data-look='wollo'] .app :is(h1, h2, h3, h4, b, strong, th, .modal-title, .menu-heading, .settings-card-title) {
+:root[data-look='wollo'] .app :is(h1, h2, h3, h4, b, strong, th, .modal-title, .menu-heading, .settings-card-title):not(.office-host *) {
   font-weight: 400;
 }
-/* Text people typed into a document keeps its own weight. */
-:root[data-look='wollo'] :is(.markup-layer, .pdf-page, .textLayer) :is(b, strong) {
+/* The document's own text keeps its weight; the look only covers Glance's own words. */
+:root[data-look='wollo'] .app :is(.markup-layer, .pdf-page, .textLayer) :is(b, strong) {
   font-weight: revert;
 }
 /* The ring follows each control's own corners; setting a radius here turned pill buttons

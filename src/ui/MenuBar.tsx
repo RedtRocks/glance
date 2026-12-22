@@ -26,8 +26,8 @@ export const MENUS: Record<'none' | 'pdf' | 'image' | 'model' | 'preview' | 'not
     Help: HELP
   },
   pdf: {
-    File: ['file.open', 'file.openWith', 'file.newFromClipboard', 'file.scan', 'file.newWindow', '-', 'file.save', 'file.saveAs', 'file.versions', 'file.export', 'file.split', 'file.cleanup', 'file.reduce', '-', 'file.unlock', 'file.removePassword', '-', 'file.share', 'file.print', '-', 'file.close', '-', 'file.makeDefault', 'file.settings'],
-    Edit: ['edit.undo', 'edit.redo', '-', 'edit.delete', 'edit.selectAll', 'edit.find', '-', 'edit.addBookmark', '-', 'tools.ocr'],
+    File: ['file.open', 'file.openWith', 'file.newFromClipboard', 'file.scan', 'file.newWindow', '-', 'file.save', 'file.saveAs', 'file.versions', 'file.export', 'file.split', 'file.cleanup', 'file.reduce', '-', 'file.unlock', 'file.removePassword', '-', 'file.share', 'file.print', '-', 'file.showInFolder', 'file.copyPath', '-', 'file.close', '-', 'file.makeDefault', 'file.settings'],
+    Edit: ['edit.undo', 'edit.redo', '-', 'edit.delete', 'edit.selectAll', '-', 'edit.find', 'edit.findNext', 'edit.findPrevious', '-', 'edit.addBookmark', '-', 'tools.ocr'],
     View: [
       '#Sidebar', 'view.hideSidebar', 'view.thumbnails', 'view.toc', 'view.notes', 'view.bookmarks', '-',
       '#Page layout', 'view.continuous', 'view.single', 'view.two', 'view.contactSheet', '-',
@@ -46,11 +46,11 @@ export const MENUS: Record<'none' | 'pdf' | 'image' | 'model' | 'preview' | 'not
     Help: HELP
   },
   image: {
-    File: ['file.open', 'file.openWith', 'file.newFromClipboard', 'file.scan', 'file.newWindow', '-', 'file.save', 'file.saveAs', 'file.versions', 'file.export', '-', 'image.setWallpaper', 'image.setLockScreen', '-', 'file.batch', 'file.collage', '-', 'file.share', 'file.print', '-', 'file.close', '-', 'file.makeDefault', 'file.settings'],
-    Edit: ['edit.undo', 'edit.redo', '-', 'edit.delete', 'edit.invertSelection', '-', 'tools.copyImageText'],
+    File: ['file.open', 'file.openWith', 'file.newFromClipboard', 'file.scan', 'file.newWindow', '-', 'file.save', 'file.saveAs', 'file.versions', 'file.export', '-', 'image.setWallpaper', 'image.setLockScreen', '-', 'file.batch', 'file.collage', '-', 'file.share', 'file.print', '-', 'file.showInFolder', 'file.copyPath', '-', 'file.close', '-', 'file.makeDefault', 'file.settings'],
+    Edit: ['edit.undo', 'edit.redo', '-', 'edit.copyImage', 'edit.delete', 'edit.invertSelection', '-', 'tools.copyImageText'],
     // Multi-page images (TIFF, comic archives) also get the sidebar and Go menu.
     View: ['view.hideSidebar', 'view.thumbnails', '-', ...ZOOM, '-', 'view.collapseTabs', 'view.fullscreen', 'view.slideshow', '-', 'view.inspector', 'view.askAi', 'view.customizeToolbar'],
-    Go: ['go.previous', 'go.next', 'go.first', 'go.last', 'go.page', '-', 'go.nextTab', 'go.previousTab'],
+    Go: ['go.previous', 'go.next', 'go.first', 'go.last', 'go.page', '-', 'go.previousImage', 'go.nextImage', '-', 'go.nextTab', 'go.previousTab'],
     Image: [
       'tools.adjustColor', 'tools.adjustSize', '-',
       'tools.crop', 'tools.instantAlpha', 'tools.removeBackground', 'tools.copySubject', '-',
@@ -60,19 +60,20 @@ export const MENUS: Record<'none' | 'pdf' | 'image' | 'model' | 'preview' | 'not
     Help: HELP
   },
   model: {
-    File: ['file.open', 'file.openWith', 'file.newFromClipboard', 'file.scan', 'file.newWindow', '-', 'file.export', '-', 'file.share', '-', 'file.close', '-', 'file.makeDefault', 'file.settings'],
+    File: ['file.open', 'file.openWith', 'file.newFromClipboard', 'file.scan', 'file.newWindow', '-', 'file.export', '-', 'file.share', '-', 'file.showInFolder', 'file.copyPath', '-', 'file.close', '-', 'file.makeDefault', 'file.settings'],
     View: [...ZOOM, 'model.resetView', '-', 'model.view.front', 'model.view.back', 'model.view.left', 'model.view.right', 'model.view.top', 'model.view.bottom', '-', 'model.wireframe', 'model.autoRotate', 'model.shadow', 'model.grid', '-', 'view.collapseTabs', 'view.fullscreen', '-', 'view.inspector', 'view.askAi', 'view.customizeToolbar'],
     Go: ['go.nextTab', 'go.previousTab'],
     Help: HELP
   },
   preview: {
-    File: ['file.open', 'file.openWith', 'file.newWindow', '-', 'file.share', '-', 'file.close', '-', 'file.makeDefault', 'file.settings'],
-    View: [...ZOOM, '-', 'view.collapseTabs', 'view.fullscreen', '-', 'view.askAi'],
+    File: ['file.open', 'file.openWith', 'file.newWindow', '-', 'file.share', 'file.print', '-', 'file.showInFolder', 'file.copyPath', '-', 'file.close', '-', 'file.makeDefault', 'file.settings'],
+    Edit: ['edit.find', 'edit.findNext', 'edit.findPrevious'],
+    View: [...ZOOM, '-', 'view.collapseTabs', 'view.fullscreen', '-', 'view.inspector', 'view.askAi', 'view.customizeToolbar'],
     Go: ['go.previous', 'go.next', 'go.first', 'go.last', '-', 'go.nextTab', 'go.previousTab'],
     Help: HELP
   },
   notice: {
-    File: ['file.open', 'file.openWith', 'file.newFromClipboard', 'file.scan', 'file.newWindow', '-', 'file.close', '-', 'file.makeDefault', 'file.settings'],
+    File: ['file.open', 'file.openWith', 'file.newFromClipboard', 'file.scan', 'file.newWindow', '-', 'file.showInFolder', 'file.copyPath', '-', 'file.close', '-', 'file.makeDefault', 'file.settings'],
     Go: ['go.nextTab', 'go.previousTab'],
     Help: HELP
   }

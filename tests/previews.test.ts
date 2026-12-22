@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { columnName, parseDelimited } from '../src/preview/render'
+import { columnName, findCells, rowWindow } from '../src/preview/grid'
+import { guessSeparator, looksNumeric, parseDelimited } from '../src/core/delimited'
 import { formatValue, parseRef } from '../src/preview/xlsx'
 import { readFileSync } from 'node:fs'
 import { PREVIEWS, previewExt, previewFlavor } from '../src/core/previews'
@@ -217,6 +218,38 @@ describe('CSV', () => {
       ['a', 'b'],
       ['1', '2']
     ])
+  })
+})
+
+describe('CSV from other apps', () => {
+  it('keeps text after a closing quote, quoted line breaks and trailing empty columns', () => {
+    expect(parseDelimited('"a\nb"c,,\r\n,x,', ',')).toEqual([['a\nbc', '', ''], ['', 'x', '']])
+    expect(parseDelimited('5" pipe,2', ',')).toEqual([['5" pipe', '2']])
+    expect(parseDelimited('', ',')).toEqual([])
+  })
+  it('finds the separator, whatever the decimal sign', () => {
+    expect(guessSeparator('Name;Betrag\nMüller;1.234,50\nWeiß;2,00\n')).toBe(';')
+    expect(guessSeparator('name,note\nA,"x; y; z"\nB,q\n')).toBe(',')
+    expect(guessSeparator('a\tb\tc\n1\t2\t3\n')).toBe('\t')
+    expect(guessSeparator('sep=|\na|b\n')).toBe('|')
+    expect(guessSeparator('just one column\nand another line, with a comma\n')).toBe(',')
+  })
+  it('lines numbers up on the right, but not phone numbers and codes', () => {
+    expect(['1234', '1.234,50', '-3 %', '€5', '1e6'].every(looksNumeric)).toBe(true)
+    expect(['0049 30', '12-24', 'A1', '', '2026-01-02'].some(looksNumeric)).toBe(false)
+  })
+})
+
+describe('big spreadsheets', () => {
+  it('builds only the rows around the view', () => {
+    expect(rowWindow(60_000, 24, -100, 800)).toEqual([0, 50])
+    const [from, to] = rowWindow(60_000, 24, 720_000, 800)
+    expect([from, to]).toEqual([29_980, 30_054])
+    expect(rowWindow(60_000, 24, 1_440_000, 800)).toEqual([59_980, 60_000])
+  })
+  it('finds text in every row, not just the ones built', () => {
+    const sheet = { name: '', rows: 5000, cols: 2, cell: (r: number, c: number) => ({ text: c ? `Row ${r}` : 'x' }) }
+    expect(findCells(sheet, 'row 499')).toEqual([{ r: 499, c: 1 }, ...Array.from({ length: 10 }, (_, i) => ({ r: 4990 + i, c: 1 }))])
   })
 })
 

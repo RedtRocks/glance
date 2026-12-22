@@ -2,7 +2,7 @@ import { useState } from 'preact/hooks'
 import { DEFAULT_BATCH, isNoop, type BatchFormat, type BatchOptions } from '../../core/image/batch'
 import { ImageDoc, docs } from '../../state/documents'
 import { batchOpen, batchProgress, runBatch } from '../../state/batch'
-import { OPEN_FILTERS } from '../../state/actions'
+import { IMAGE_EXTS } from '../../state/actions'
 import { alertDialog, toast } from '../../state/ui'
 import * as platform from '../../platform'
 import { Modal } from './Dialog'
@@ -16,7 +16,6 @@ const FORMATS: [BatchFormat, string][] = [
   ['tiff', 'TIFF'],
   ['bmp', 'BMP']
 ]
-const IMAGE_EXTS = OPEN_FILTERS[0].extensions.filter((e) => !['pdf', 'ai', 'ps', 'eps', 'epsf', 'xps', 'oxps', 'cbz'].includes(e))
 
 /** Rotate, resize, convert, strip location or export many images at once. */
 export function BatchDialog() {

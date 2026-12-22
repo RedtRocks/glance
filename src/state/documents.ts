@@ -11,6 +11,7 @@ import type { Affine } from '../core/image/transform'
 import { previewExt, previewFlavor, type PreviewFlavor } from '../core/previews'
 import { pathKey } from '../core/paths'
 import type { Protection } from '../core/protect'
+import type { Finder } from './find'
 import { toast } from './ui'
 
 let seq = 0
@@ -54,6 +55,10 @@ export class PdfDoc extends BaseDoc implements MarkupHost {
   readonly contactSheet = signal(false)
   /** Scroll requests from page controls, sidebar, search and shortcuts. */
   readonly jump = signal<{ page: number; seq: number } | null>(null)
+  /** The last request that was carried out: opening the tab again must not repeat it. */
+  jumped = 0
+  /** Where the reader was: the page at the top of the view and how far down it (0..1). */
+  place = { page: 0, frac: 0, left: 0 }
   /** Editable markup, kept outside the page bytes until save (ADR 0003). */
   readonly markup = signal<Markup[]>([])
   /** Marked but not yet applied redactions (ADR 0005). */
@@ -264,6 +269,8 @@ export class ImageDoc extends BaseDoc implements MarkupHost {
   readonly redactions = signal<Redaction[]>([])
   readonly history = new History<ImageSnapshot>(12)
   readonly historyVersion = signal(0)
+  /** Where the reader was when zoomed in, so coming back to the tab returns there. */
+  place: { top: number; left: number } | null = null
   /** Temporary pixels shown instead of `raster` (live Adjust Color preview). */
   readonly preview = signal<Raster | null>(null)
 
@@ -409,6 +416,14 @@ export class PreviewDoc extends BaseDoc {
   readonly pageCount = signal(1)
   readonly current = signal(0)
   readonly zoom = signal(1)
+  /** Searches what's shown; set by the view once the file is laid out. */
+  readonly finder = signal<Finder | null>(null)
+  /** Lays the file out for paper; set by the view, null where printing makes no sense. */
+  print: (() => HTMLElement | Promise<HTMLElement>) | null = null
+  /** More about the file, for the Inspector. */
+  readonly facts = signal<Record<string, string | number>>({})
+  /** Where the reader was, so coming back to the tab returns there. */
+  place: { top: number; left: number } | null = null
   /** Sheet names for a workbook's tabs. */
   readonly sheetNames = signal<string[]>([])
   constructor(probe: Probe) {
@@ -428,6 +443,16 @@ export const activeDoc = computed(() => docs.value.find((d) => d.id === activeId
 export function addDoc(doc: Doc, activate = true): void {
   docs.value = [...docs.value, doc]
   if (activate) activeId.value = doc.id
+}
+
+/** Puts a tab at another place in the strip. */
+export function moveDoc(id: string, to: number): void {
+  const list = [...docs.peek()]
+  const from = list.findIndex((d) => d.id === id)
+  if (from < 0 || from === to) return
+  const [doc] = list.splice(from, 1)
+  list.splice(to, 0, doc)
+  docs.value = list
 }
 
 export function removeDoc(id: string): void {

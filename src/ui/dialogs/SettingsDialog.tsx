@@ -4,8 +4,8 @@ import { customizeOpen, settingsOpen } from '../../state/ui'
 import { storeInstall } from '../../state/updates'
 import { defaultApp, makeDefault, refreshDefaultApp } from '../../state/defaultApp'
 import { toast } from '../../state/ui'
-import { COMMANDS, bindings, keyScope } from '../../state/commands'
-import { comboFromEvent, displayCombo, findConflicts } from '../../core/shortcuts'
+import { COMMANDS, bindings } from '../../state/commands'
+import { comboFromEvent, displayCombo, findConflicts, keyScope } from '../../core/shortcuts'
 import { Modal } from './Dialog'
 import { LANGUAGES, PSEUDO, languageName, t } from '../../i18n'
 import { Icon } from '../Icon'
@@ -122,7 +122,7 @@ export function SettingsDialog() {
     <Modal title={t('Settings')} onClose={close} wide footer={<button class="btn primary" onClick={close}>{t('Done')}</button>}>
       <div class="segmented" role="tablist">
         <button role="tab" aria-selected={tab === 'general'} onClick={() => setTab('general')}>{t('General')}</button>
-        <button role="tab" aria-selected={tab === 'customise'} onClick={() => setTab('customise')}>{t('Customise')}</button>
+        <button role="tab" aria-selected={tab === 'customise'} onClick={() => setTab('customise')}>{t('Customize')}</button>
         <button role="tab" aria-selected={tab === 'shortcuts'} onClick={() => setTab('shortcuts')}>{t('Keyboard shortcuts')}</button>
         {platform.isTauri && <button role="tab" aria-selected={tab === 'ai'} onClick={() => setTab('ai')}>{t('AI apps')}</button>}
       </div>
@@ -195,8 +195,8 @@ export function SettingsDialog() {
                 <Icon name="paintBrush" />
               </span>
               <div class="settings-card-text">
-                <span class="settings-card-title">{t('Window colours')}</span>
-                <span class="settings-card-desc">{t('Pick up to three colours on the wheel for a gradient. The first is also the accent colour for selections, switches and highlights.')}</span>
+                <span class="settings-card-title">{t('Window colors')}</span>
+                <span class="settings-card-desc">{t('Pick up to three colors on the wheel for a gradient. The first is also the accent color for selections, switches and highlights.')}</span>
               </div>
             </div>
             <ColourPanel />

@@ -109,6 +109,22 @@ export function ImageView({ doc }: { doc: ImageDoc }) {
     el.scrollTop = (a.y * scale) / a.from - a.py
   }, [scale])
 
+  // Coming back to the tab returns to the part that was in view.
+  const ready = !!nw && !!view.w
+  useLayoutEffect(() => {
+    const el = box.current
+    if (!el || !ready || !doc.place) return
+    el.scrollTo(doc.place.left, doc.place.top)
+    doc.place = null
+  }, [ready])
+  useEffect(() => {
+    const el = box.current!
+    if (document.activeElement === document.body) el.focus({ preventScroll: true })
+    return () => {
+      doc.place = { top: el.scrollTop, left: el.scrollLeft }
+    }
+  }, [doc])
+
   // Drag to pan (Select tool only; drawing tools own the pointer).
   const onPointerDown = (e: PointerEvent): void => {
     const el = box.current
@@ -160,6 +176,7 @@ export function ImageView({ doc }: { doc: ImageDoc }) {
       <div
         class={`image-view ${panZoom}`}
         ref={box}
+        tabIndex={-1}
         onPointerDown={onPointerDown}
         onWheel={(e) => {
           // Ctrl+wheel, or a touchpad pinch (which arrives as one). Two-finger

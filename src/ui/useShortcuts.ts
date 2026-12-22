@@ -1,9 +1,10 @@
 import { useEffect } from 'preact/hooks'
 import { comboFromEvent } from '../core/shortcuts'
 import { isPageReloadKey, isPageZoomKey } from '../core/pageZoom'
-import { isTauri } from '../platform'
-import { commandForCombo, runCommand } from '../state/commands'
-import { slideshow } from '../state/ui'
+import { isTauri, setFullscreen } from '../platform'
+import { activeDoc } from '../state/documents'
+import { commandForCombo, isEnabled, isVisible, runCommand } from '../state/commands'
+import { contextMenu, menuOpen, slideshow } from '../state/ui'
 import { modalShown } from './dialogs/Dialog'
 import { editingId, selectedId, setTool, spaceHeld, tool } from '../state/markupState'
 import { imageSelection, straighten } from '../state/imageState'
@@ -19,6 +20,11 @@ function modalOpen(): boolean {
 function typingIn(t: EventTarget | null): boolean {
   const el = t as HTMLElement | null
   return !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))
+}
+
+function scrollsSideways(): boolean {
+  const el = document.querySelector('.image-view, .pdf-scroller, .office-scroller')
+  return !!el && el.scrollWidth > el.clientWidth + 1
 }
 
 export function useShortcuts(): void {
@@ -38,16 +44,22 @@ export function useShortcuts(): void {
         selectedId.value = null
         return
       }
+      // Left to do for Escape: out of full screen, as in every video player and browser.
+      if (e.key === 'Escape' && isTauri && !typingIn(e.target) && !menuOpen.peek() && !contextMenu.peek()) void setFullscreen(false)
       const combo = comboFromEvent(e)
       if (!combo) return
       const editing = typingIn(e.target)
-      if (editing && (TEXT_KEYS.has(combo) || !combo.includes('Ctrl'))) return
+      // Function keys never type anything, so F3 and F11 work in fields too.
+      if (editing && (TEXT_KEYS.has(combo) || (!combo.includes('Ctrl') && !/^(Shift\+)?F\d+$/.test(combo)))) return
       // Let the text layer keep native copy.
-      if (combo === 'Ctrl+C') return
+      if (combo === 'Ctrl+C' && !(activeDoc.peek()?.kind === 'image' && getSelection()?.isCollapsed !== false)) return
+      // Left and Right turn pages only where they have nothing to scroll or move through.
+      if ((combo === 'Left' || combo === 'Right') && (e.defaultPrevented || menuOpen.peek() || contextMenu.peek() || scrollsSideways() || (e.target as HTMLElement).closest?.('[role="tab"], [role="slider"], [role="radio"]'))) return
       // Holding a tool key doesn't keep cycling through its group.
       if (e.repeat && /^[A-Z]$/.test(combo)) return
       const id = commandForCombo(combo)
-      if (!id) return
+      // Keys that also scroll (PageDown, Home, the arrows) keep doing that in files without pages.
+      if (!id || (!/Ctrl|Alt|F\d/.test(combo) && !(isVisible(id) && isEnabled(id)))) return
       e.preventDefault()
       void runCommand(id)
     }

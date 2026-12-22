@@ -268,7 +268,7 @@ export function App() {
       {activeDoc.value instanceof PdfDoc && stampOpen.value && <StampDialog doc={activeDoc.value} />}
       {activeDoc.value instanceof ImageDoc && exportOpen.value && <ExportDialog doc={activeDoc.value} />}
       {activeDoc.value instanceof PdfDoc && exportOpen.value && <PdfExportDialog doc={activeDoc.value} />}
-      {platform.isWeb && <OpeningOverlay />}
+      <OpeningOverlay />
       <DialogHost />
       <Toasts />
       <ContextMenu />

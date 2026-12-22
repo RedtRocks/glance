@@ -210,6 +210,11 @@ function classifyExt(ext: string): Kind {
   return 'unsupported'
 }
 
+/** Paths of the images in the same folder as `path`, itself included, in no order. */
+export async function folderImages(path: string): Promise<string[]> {
+  return isTauri ? invoke<string[]>('folder_images', { path }) : []
+}
+
 export async function readFile(path: string): Promise<Uint8Array> {
   if (!isTauri) return browserBytes(path)
   const res = await fetch(schemeUrl('file', { path }))
@@ -332,6 +337,13 @@ export async function showWindow(): Promise<void> {
   await getCurrentWindow().show()
 }
 
+/** Null in the browser, which always has the latest. */
+export async function appVersion(): Promise<string | null> {
+  if (!isTauri) return null
+  const { getVersion } = await import('@tauri-apps/api/app')
+  return getVersion().catch(() => null)
+}
+
 export async function setWindowTitle(title: string): Promise<void> {
   if (isTauri) {
     const { getCurrentWindow } = await import('@tauri-apps/api/window')
@@ -341,15 +353,21 @@ export async function setWindowTitle(title: string): Promise<void> {
   }
 }
 
-export async function toggleFullscreen(): Promise<void> {
+export async function isFullscreen(): Promise<boolean> {
+  if (!isTauri) return !!document.fullscreenElement
+  const { getCurrentWindow } = await import('@tauri-apps/api/window')
+  return getCurrentWindow().isFullscreen()
+}
+
+export async function setFullscreen(on: boolean): Promise<void> {
+  if ((await isFullscreen()) === on) return
   if (!isTauri) {
-    if (document.fullscreenElement) await document.exitFullscreen()
-    else await document.documentElement.requestFullscreen()
+    if (on) await document.documentElement.requestFullscreen()
+    else await document.exitFullscreen()
     return
   }
   const { getCurrentWindow } = await import('@tauri-apps/api/window')
-  const w = getCurrentWindow()
-  await w.setFullscreen(!(await w.isFullscreen()))
+  await getCurrentWindow().setFullscreen(on)
 }
 
 export async function openNewWindow(paths: string[]): Promise<void> {
@@ -506,6 +524,11 @@ export async function subjectMask(rgb: Uint8Array): Promise<Uint8Array> {
 /** Encodes RGBA pixels natively and writes them to `path` in `format`. */
 /** Target color space for exported images; pixels are converted from sRGB and the ICC profile embedded. */
 export type ColorProfile = 'srgb' | 'p3' | 'adobergb' | 'gray'
+
+/** Formats this build can write. Browsers have no BMP or TIFF encoder and would save a PNG under that name. */
+export function canEncode(format: string): boolean {
+  return isTauri || !['bmp', 'dib', 'tif', 'tiff'].includes(format.toLowerCase())
+}
 
 export async function saveImage(path: string, format: string, width: number, height: number, rgba: Uint8ClampedArray, quality = 92, profile?: ColorProfile): Promise<void> {
   if (!isTauri) {

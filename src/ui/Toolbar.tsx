@@ -1,12 +1,12 @@
-import { useEffect, useRef, useState } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { activeDoc, type Doc } from '../state/documents'
 import { settings } from '../state/settings'
 import { isEnabled, runCommand, keysFor } from '../state/commands'
 import { displayCombo } from '../core/shortcuts'
 import { parsePageInput, showPageButtons, showPageNumberField } from '../core/pageControls'
-import { aiOpen, findOpen, findQuery, menuOpen, sidebarVisible } from '../state/ui'
+import { aiOpen, findFocus, findOpen, findQuery, menuOpen, sidebarVisible } from '../state/ui'
 import * as platform from '../platform'
-import { hits, hitIndex, runSearch, searching, stepHit } from '../pdf/search'
+import { canFind, hitCount, hitIndex, runSearch, searching, stepHit } from '../state/find'
 import { MenuItems } from './MenuBar'
 import { OVERFLOW_ITEMS, OVERFLOW_MENU } from '../core/menus'
 import { markupBar } from '../state/markupState'
@@ -99,20 +99,30 @@ function PageControls({ doc }: { doc: Doc }) {
 function SearchField({ doc }: { doc: Doc }) {
   const input = useRef<HTMLInputElement>(null)
   const open = findOpen.value
-  useEffect(() => {
-    if (open) input.current?.focus()
-  }, [open])
-  if (doc.kind !== 'pdf') return null
-  const count = hits.value.length
+  const focus = findFocus.value
+  useLayoutEffect(() => {
+    if (!open) return
+    input.current?.focus()
+    input.current?.select()
+  }, [open, focus])
+  const count = hitCount.value
+  const query = findQuery.value
+  const close = (): void => {
+    findQuery.value = ''
+    void runSearch(doc, '')
+    findOpen.value = false
+    input.current?.blur()
+  }
   return (
-    <div class={`search-field ${open || findQuery.value ? 'expanded' : ''}`}>
+    <div class={`search-field ${open || query ? 'expanded' : ''}`}>
       <Icon name="search" size={16} />
       <input
         ref={input}
         type="search"
         placeholder={t('Search')}
+        title={tip(t('Search document'), 'edit.find')}
         aria-label={t('Search document')}
-        value={findQuery.value}
+        value={query}
         onFocus={() => (findOpen.value = true)}
         onBlur={() => !findQuery.value && (findOpen.value = false)}
         onInput={(e) => {
@@ -121,18 +131,24 @@ function SearchField({ doc }: { doc: Doc }) {
         }}
         onKeyDown={(e) => {
           if (e.key === 'Enter') stepHit(doc, e.shiftKey ? -1 : 1)
-          if (e.key === 'Escape') {
-            findQuery.value = ''
-            void runSearch(doc, '')
-            findOpen.value = false
-            ;(e.target as HTMLInputElement).blur()
-          }
+          if (e.key === 'Escape') close()
         }}
       />
-      {findQuery.value && (
-        <span class="search-count" aria-live="polite">
-          {searching.value ? '…' : count ? t('{current} of {total}', { current: hitIndex.value + 1, total: count }) : t('No results')}
-        </span>
+      {query && (
+        <>
+          <span class="search-count" aria-live="polite">
+            {searching.value ? '…' : count ? t('{current} of {total}', { current: hitIndex.value + 1, total: count }) : t('No results')}
+          </span>
+          <button class="search-step" title={tip(t('Previous Result'), 'edit.findPrevious')} aria-label={t('Previous Result')} disabled={!count} onClick={() => stepHit(doc, -1)}>
+            <Icon name="up" size={16} />
+          </button>
+          <button class="search-step" title={tip(t('Next Result'), 'edit.findNext')} aria-label={t('Next Result')} disabled={!count} onClick={() => stepHit(doc, 1)}>
+            <Icon name="down" size={16} />
+          </button>
+          <button class="search-step" title={t('Close search')} aria-label={t('Close search')} onClick={close}>
+            <Icon name="close" size={16} />
+          </button>
+        </>
       )}
     </div>
   )
@@ -246,7 +262,7 @@ export const TOOLBAR_ITEMS: ToolbarItem[] = [
     applies: (c) => isShown(c) && platform.isTauri,
     render: () => <Btn icon="sparkleFilled" label={t('Ask AI')} command="view.askAi" pressed={aiOpen.value} extra="ai-button" />
   },
-  { id: 'search', label: msg('Search'), applies: isPdf, render: (c) => <SearchField doc={c.doc!} /> },
+  { id: 'search', label: msg('Search'), applies: (c) => canFind(c.doc), render: (c) => <SearchField doc={c.doc!} /> },
   { id: 'overflow', label: msg('More'), applies: () => true, render: () => <Overflow /> }
 ]
 
@@ -262,6 +278,8 @@ export function Toolbar() {
         if (!item || !item.applies(ctx)) return null
         return <div key={`${id}-${i}`} class={`tb-item tb-${id}`}>{item.render(ctx)}</div>
       })}
+      {/* Ctrl+F works too when the search box was taken off the toolbar. */}
+      {doc && findOpen.value && canFind(doc) && !settings.value.toolbar.includes('search') && <div class="tb-item tb-search"><SearchField doc={doc} /></div>}
     </div>
   )
 }
