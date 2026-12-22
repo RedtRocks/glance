@@ -46,9 +46,9 @@ function ext(doc: Doc): string {
 }
 
 /** Why this file is better edited elsewhere (translated), or null for Glance's own formats. */
-export function externalHint(doc: Doc | null): { kind: string; detail: string } | null {
+export function externalHint(doc: Doc | null): { id: string; kind: string; detail: string } | null {
   const hint = doc ? EXTERNAL[ext(doc)] : undefined
-  return hint ? { kind: t(hint.kind), detail: t(hint.detail) } : null
+  return hint ? { id: hint.kind, kind: t(hint.kind), detail: t(hint.detail) } : null
 }
 
 export function canOpenWith(doc: Doc | null = activeDoc.value): boolean {

@@ -19,6 +19,7 @@ import { DEFAULT_ACCENT, backdropFor, themeVars } from '../core/theme'
 import { grainImage, windowGradient } from '../core/colourWheel'
 import { WebNav } from './web/WebNav'
 import { WebWelcome } from './web/WebWelcome'
+import { documentMenu } from './documentMenu'
 import { OpeningOverlay } from './web/FileLoader'
 import { PageCounter, PhoneBar, PhoneDock, PhoneSearch, PhoneSheets } from './web/PhoneShell'
 import { CommandBar } from './CommandBar'
@@ -85,7 +86,7 @@ function Viewer() {
         <ConflictBar doc={doc} />
         {doc.kind === 'pdf' && <LockBar doc={doc} />}
         {doc.kind === 'pdf' && <SignatureBar key={`sig-${doc.id}`} doc={doc} />}
-        <div class="viewer-stage">
+        <div class="viewer-stage" onContextMenu={(e) => documentMenu(e, doc)}>
           {doc.kind === 'pdf' && <PdfView key={doc.id} doc={doc} />}
           {doc.kind === 'image' && <ImageView key={doc.id} doc={doc} />}
           {doc.kind === 'notice' && <NoticeView doc={doc} />}

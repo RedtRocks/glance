@@ -70,7 +70,7 @@ export function comboFromEvent(e: Pick<KeyboardEvent, 'key' | 'code' | 'ctrlKey'
 export function displayCombo(combo: Combo): string {
   return combo
     .split('+')
-    .map((k) => ({ '=': 'Plus', '-': 'Minus', Up: '↑', Down: '↓' })[k] ?? k)
+    .map((k) => ({ '=': 'Plus', '-': 'Minus', Up: '↑', Down: '↓', Left: '←', Right: '→' })[k] ?? k)
     .join('+')
 }
 

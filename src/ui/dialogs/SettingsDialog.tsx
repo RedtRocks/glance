@@ -4,10 +4,11 @@ import { customizeOpen, settingsOpen } from '../../state/ui'
 import { storeInstall } from '../../state/updates'
 import { defaultApp, makeDefault, refreshDefaultApp } from '../../state/defaultApp'
 import { toast } from '../../state/ui'
-import { COMMANDS, bindings } from '../../state/commands'
+import { COMMANDS, bindings, type Command } from '../../state/commands'
 import { comboFromEvent, displayCombo, findConflicts, keyScope } from '../../core/shortcuts'
+import { fold } from '../../core/textSearch'
 import { Modal } from './Dialog'
-import { LANGUAGES, PSEUDO, languageName, t } from '../../i18n'
+import { LANGUAGES, PSEUDO, languageName, msg, t } from '../../i18n'
 import { Icon } from '../Icon'
 import type { IconName } from '../icons'
 import type { ComponentChildren } from 'preact'
@@ -63,8 +64,21 @@ export function Toggle({ checked, onChange, label }: { checked: boolean; onChang
   )
 }
 
+/** The menus' order; commands listed in no menu come last. */
+const SHORTCUT_GROUPS: [string, string][] = [
+  ['file', msg('File')],
+  ['edit', msg('Edit')],
+  ['view', msg('View')],
+  ['go', msg('Go')],
+  ['tools', msg('Tools')],
+  ['image', msg('Image')],
+  ['model', msg('3D model')],
+  ['help', msg('Help')]
+]
+
 function ShortcutEditor() {
   const [recording, setRecording] = useState<string | null>(null)
+  const [query, setQuery] = useState('')
   const current = bindings()
   const conflicts = new Map(findConflicts(current, keyScope).flatMap(([combo, ids]) => ids.map((id) => [id, combo] as const)))
   const setKeys = (id: string, keys: string[] | undefined): void => {
@@ -73,9 +87,21 @@ function ShortcutEditor() {
     else delete next[id]
     updateSettings({ shortcuts: next })
   }
+  // By name, or by the keys: "ctrl+s" finds Save.
+  const q = fold(query.trim())
+  const matches = (c: Command): boolean => !q || fold(t(c.label)).includes(q) || current[c.id].some((k) => fold(displayCombo(k)).includes(q))
+  const groups = SHORTCUT_GROUPS.map(([id, name]) => ({ name, list: COMMANDS.filter((c) => c.id.startsWith(`${id}.`) && matches(c)) })).filter((g) => g.list.length)
   return (
     <div class="shortcut-table" role="table" aria-label={t('Keyboard shortcuts')}>
-      {COMMANDS.map((c) => (
+      <label class="shortcut-search">
+        <Icon name="search" size={16} />
+        <input type="search" value={query} placeholder={t('Search commands or keys')} aria-label={t('Search commands or keys')} onInput={(e) => setQuery(e.currentTarget.value)} />
+      </label>
+      {!groups.length && <p class="muted">{t('No command matches.')}</p>}
+      {groups.map((g) => (
+        <section key={g.name}>
+          <h3>{t(g.name)}</h3>
+          {g.list.map((c) => (
         <div class="shortcut-row" role="row" key={c.id}>
           <span role="cell">{t(c.label)}</span>
           <button
@@ -107,6 +133,8 @@ function ShortcutEditor() {
             </button>
           )}
         </div>
+          ))}
+        </section>
       ))}
     </div>
   )
@@ -119,7 +147,7 @@ export function SettingsDialog() {
   // The pseudo-locale is for developers; it stays listed once chosen so it can be turned off.
   const languages = import.meta.env.DEV || s.language === PSEUDO ? [...LANGUAGES, PSEUDO] : LANGUAGES
   return (
-    <Modal title={t('Settings')} onClose={close} wide footer={<button class="btn primary" onClick={close}>{t('Done')}</button>}>
+    <Modal title={t('Settings')} onClose={close} wide class="settings" footer={<button class="btn primary" onClick={close}>{t('Done')}</button>}>
       <div class="segmented" role="tablist">
         <button role="tab" aria-selected={tab === 'general'} onClick={() => setTab('general')}>{t('General')}</button>
         <button role="tab" aria-selected={tab === 'customise'} onClick={() => setTab('customise')}>{t('Customize')}</button>
@@ -147,6 +175,12 @@ export function SettingsDialog() {
             description={t('Open the files you had open when Glance last closed, on the same page and zoom. Files that were moved or deleted are skipped.')}>
             <Toggle checked={s.reopenTabs} label={t('Reopen tabs on launch')} onChange={(v) => updateSettings({ reopenTabs: v })} />
           </SettingsCard>
+          {platform.isTauri && (
+            <SettingsCard icon="history" title={t('Recent files')}
+              description={t('Keep a list of the files you opened, for the start screen and the File menu. It stays on this PC. Turning this off clears it.')}>
+              <Toggle checked={s.recentFiles} label={t('Recent files')} onChange={(v) => updateSettings({ recentFiles: v })} />
+            </SettingsCard>
+          )}
           {storeInstall.value ? null : (
             <SettingsCard icon="info" title={t('Check for updates')}
               description={t('Once a day Glance asks GitHub whether a newer version exists and tells you. Nothing is downloaded or sent until you choose Download.')}>

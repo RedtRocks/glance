@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
-import { activeDoc, type Doc } from '../state/documents'
+import { activeDoc, type Doc, type ImageDoc, type PdfDoc, type PreviewDoc } from '../state/documents'
 import { settings } from '../state/settings'
 import { isEnabled, runCommand, keysFor } from '../state/commands'
 import { displayCombo } from '../core/shortcuts'
 import { parsePageInput, showPageButtons, showPageNumberField } from '../core/pageControls'
-import { aiOpen, findFocus, findOpen, findQuery, menuOpen, sidebarVisible } from '../state/ui'
+import { aiOpen, findFocus, findOpen, findQuery, contextMenu, menuOpen, sidebarVisible } from '../state/ui'
+import { commandItems } from './documentMenu'
 import * as platform from '../platform'
 import { canFind, hitCount, hitIndex, runSearch, searching, stepHit } from '../state/find'
 import { MenuItems } from './MenuBar'
@@ -13,7 +14,7 @@ import { markupBar } from '../state/markupState'
 import { HighlightButton } from './markup/MarkupToolbar'
 import { Icon } from './Icon'
 import type { IconName } from './icons'
-import { msg, t } from '../i18n'
+import { intlLocale, msg, t } from '../i18n'
 
 export interface ToolbarContext {
   doc: Doc | null
@@ -192,6 +193,36 @@ function rotateTip(): string {
   return k ? t('Rotate Left ({shortcut}). Alt+click rotates right.', { shortcut: displayCombo(k) }) : t('Rotate Left. Alt+click rotates right.')
 }
 
+const ZOOM_CHOICES = [0.5, 0.75, 1, 1.25, 1.5, 2, 4]
+
+/** How large the page is shown; click for the usual sizes. */
+function ZoomLevel({ doc }: { doc: PdfDoc | ImageDoc | PreviewDoc }) {
+  const shown = doc.kind === 'preview' ? doc.zoom.value : doc.effectiveScale.value
+  const label = shown.toLocaleString(intlLocale.value, { style: 'percent' })
+  return (
+    <button
+      class="tb-zoom"
+      title={t('Zoom level')}
+      aria-label={t('Zoom: {level}', { level: label })}
+      aria-haspopup="menu"
+      onClick={(e) => {
+        const r = e.currentTarget.getBoundingClientRect()
+        contextMenu.value = {
+          x: r.left,
+          y: r.bottom + 6,
+          items: [
+            ...commandItems('view.zoomToFit', 'view.actualSize'),
+            '-',
+            ...ZOOM_CHOICES.map((z) => ({ label: z.toLocaleString(intlLocale.value, { style: 'percent' }), run: () => void (doc.zoom.value = z) }))
+          ]
+        }
+      }}
+    >
+      {label}
+    </button>
+  )
+}
+
 const isPdf = (c: ToolbarContext) => c.doc?.kind === 'pdf'
 const isViewable = (c: ToolbarContext) => c.doc?.kind === 'pdf' || c.doc?.kind === 'image'
 const isShown = (c: ToolbarContext) => !!c.doc && c.doc.kind !== 'notice'
@@ -208,6 +239,12 @@ export const TOOLBAR_ITEMS: ToolbarItem[] = [
   { id: 'pageControls', label: msg('Page Controls'), applies: (c) => isViewable(c) && c.pageCount > 1, render: (c) => <PageControls doc={c.doc!} /> },
   { id: 'spacer', label: msg('Flexible Space'), applies: () => true, render: () => <div class="tb-spacer" /> },
   { id: 'zoomOut', label: msg('Zoom Out'), applies: isShown, render: () => <Btn icon="zoomOut" label={t('Zoom Out')} command="view.zoomOut" /> },
+  {
+    id: 'zoomLevel',
+    label: msg('Zoom Level'),
+    applies: (c) => isViewable(c) || c.doc?.kind === 'preview',
+    render: (c) => <ZoomLevel doc={c.doc as PdfDoc | ImageDoc | PreviewDoc} />
+  },
   { id: 'zoomIn', label: msg('Zoom In'), applies: isShown, render: () => <Btn icon="zoomIn" label={t('Zoom In')} command="view.zoomIn" /> },
   { id: 'zoomFit', label: msg('Zoom to Fit'), applies: isShown, render: () => <Btn icon="zoomFit" label={t('Zoom to Fit')} command="view.zoomToFit" /> },
   {

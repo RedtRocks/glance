@@ -42,7 +42,7 @@ export function ContextMenu() {
   return (
     <div
       ref={ref}
-      class="menu context-menu"
+      class="menu context-menu plain"
       role="menu"
       style={{ left: pos?.x ?? menu.x, top: pos?.y ?? menu.y, visibility: pos ? 'visible' : 'hidden' }}
       onKeyDown={(e) => {
@@ -67,15 +67,13 @@ export function ContextMenu() {
               onClick={() => (item.items ? setSub(i) : pick(item))}
               onKeyDown={(e) => item.items && e.key === 'ArrowRight' && setSub(i)}
             >
-              <span class="menu-check" />
               <span class="menu-label">{item.label}</span>
-              <span class="menu-keys">{item.items ? <Icon name="right" size={12} /> : ''}</span>
+              <span class="menu-keys">{item.items ? <Icon name="right" size={12} /> : item.keys}</span>
             </button>
             {item.items && sub === i && (
-              <div class="menu submenu" role="menu">
+              <div class="menu submenu plain" role="menu">
                 {item.items.map((s, k) => (
                   <button key={k} class="menu-item" role="menuitem" disabled={s.disabled} onClick={() => pick(s)}>
-                    <span class="menu-check" />
                     <span class="menu-label">{s.label}</span>
                     <span class="menu-keys" />
                   </button>

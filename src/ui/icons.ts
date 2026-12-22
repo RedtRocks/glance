@@ -113,5 +113,16 @@ import folderOpen from '@fluentui/svg-icons/icons/folder_open_20_regular.svg?raw
 import lock from '@fluentui/svg-icons/icons/lock_closed_20_regular.svg?raw'
 import sun from '@fluentui/svg-icons/icons/weather_sunny_20_regular.svg?raw'
 
-export const ICONS = { sidebar, zoomIn, zoomOut, rotateRight, rotateLeft, highlight, search, print, share, more, up, down, left, right, open, close, settings, grid, toc, bookmark, moon, language, save, trash, add, addPage, fullscreen, slideshow, fitPage, zoomFit, undo, redo, edit, check, copy, image, cube, info, newWindow, document, tabs, pen, markup, cursor, draw, sketch, shapes, textBox, note, signature, redact, lineWidth, strokeColor, fillColor, textStyle, underline, strike, star, oval, square, roundRect, arrow, line, bubble, polygon, bookmarkAdd, bookmarks, notes, warningFilled, infoFilled, successFilled, errorFilled, certificate, chevronSmall, crop, straighten, adjustColor, paintBrush, adjustSize, removeBg, copySubject, selectRect, selectEllipse, lasso, smartLasso, instantAlpha, flipH, flipV, exportIcon, squiggly, sparkle, sparkleFilled, apps, back, home, download, upload, folderOpen, lock, sun, history, globe, sendUp, stop, selectArea, onePage, chatAdd, mic, micFilled, eye }
+import kindPdf from '@fluentui/svg-icons/icons/document_pdf_20_regular.svg?raw'
+import kindWord from '@fluentui/svg-icons/icons/document_text_20_regular.svg?raw'
+import kindSlides from '@fluentui/svg-icons/icons/slide_text_20_regular.svg?raw'
+import kindSheets from '@fluentui/svg-icons/icons/table_20_regular.svg?raw'
+import kindCode from '@fluentui/svg-icons/icons/code_20_regular.svg?raw'
+import kindVideo from '@fluentui/svg-icons/icons/video_20_regular.svg?raw'
+import kindAudio from '@fluentui/svg-icons/icons/music_note_2_20_regular.svg?raw'
+import kindBook from '@fluentui/svg-icons/icons/book_open_20_regular.svg?raw'
+import kindFont from '@fluentui/svg-icons/icons/text_font_20_regular.svg?raw'
+import kindMail from '@fluentui/svg-icons/icons/mail_20_regular.svg?raw'
+
+export const ICONS = { kindPdf, kindWord, kindSlides, kindSheets, kindCode, kindVideo, kindAudio, kindBook, kindFont, kindMail, sidebar, zoomIn, zoomOut, rotateRight, rotateLeft, highlight, search, print, share, more, up, down, left, right, open, close, settings, grid, toc, bookmark, moon, language, save, trash, add, addPage, fullscreen, slideshow, fitPage, zoomFit, undo, redo, edit, check, copy, image, cube, info, newWindow, document, tabs, pen, markup, cursor, draw, sketch, shapes, textBox, note, signature, redact, lineWidth, strokeColor, fillColor, textStyle, underline, strike, star, oval, square, roundRect, arrow, line, bubble, polygon, bookmarkAdd, bookmarks, notes, warningFilled, infoFilled, successFilled, errorFilled, certificate, chevronSmall, crop, straighten, adjustColor, paintBrush, adjustSize, removeBg, copySubject, selectRect, selectEllipse, lasso, smartLasso, instantAlpha, flipH, flipV, exportIcon, squiggly, sparkle, sparkleFilled, apps, back, home, download, upload, folderOpen, lock, sun, history, globe, sendUp, stop, selectArea, onePage, chatAdd, mic, micFilled, eye }
 export type IconName = keyof typeof ICONS

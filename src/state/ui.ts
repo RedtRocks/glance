@@ -100,6 +100,8 @@ export const slideshow = signal(false)
 
 export interface ContextMenuItem {
   label: string
+  /** The shortcut, as shown. */
+  keys?: string
   run?: () => unknown
   disabled?: boolean
   /** Nested items (one level), e.g. "Copy to ▸ document". */

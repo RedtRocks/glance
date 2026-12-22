@@ -414,6 +414,59 @@ select optgroup {
   background: transparent;
   text-align: left;
 }
+.menu.plain .menu-check {
+  display: none;
+}
+.menu.plain .menu-item {
+  grid-template-columns: 1fr auto;
+  padding-left: 12px;
+}
+.menu.plain .menu-heading {
+  padding-left: 12px;
+}
+.menu-label .kind-icon {
+  margin-right: 6px;
+}
+.submenu .menu-label {
+  overflow: hidden;
+  max-width: 320px;
+  text-overflow: ellipsis;
+}
+/* ---------- Kinds of file: one colour each, in tabs, menus and the start screen ---------- */
+:root {
+  --kind-pdf: #d92d20;
+  --kind-image: #c11574;
+  --kind-model: #6938ef;
+  --kind-word: #175cd3;
+  --kind-slides: #c4500a;
+  --kind-sheets: #087443;
+  --kind-code: #3e4784;
+  --kind-media: #0e7090;
+}
+:root[data-theme='dark'] {
+  --kind-pdf: #ff8a80;
+  --kind-image: #f9a0d0;
+  --kind-model: #b9a5ff;
+  --kind-word: #8dbbff;
+  --kind-slides: #ffa966;
+  --kind-sheets: #6fd9a0;
+  --kind-code: #b3bcf5;
+  --kind-media: #7cd4ee;
+}
+.kind-icon {
+  display: inline-grid;
+  flex: none;
+  vertical-align: -3px;
+  color: var(--kind);
+}
+.kind-pdf { --kind: var(--kind-pdf); }
+.kind-image { --kind: var(--kind-image); }
+.kind-model, .kind-font { --kind: var(--kind-model); }
+.kind-word, .kind-markdown { --kind: var(--kind-word); }
+.kind-slides, .kind-ebook { --kind: var(--kind-slides); }
+.kind-sheets { --kind: var(--kind-sheets); }
+.kind-text, .kind-other { --kind: var(--kind-code); }
+.kind-video, .kind-audio, .kind-email { --kind: var(--kind-media); }
 .menu-item:hover:not(:disabled) {
   background: var(--subtle-hover);
 }
@@ -465,6 +518,20 @@ select optgroup {
   border-radius: var(--radius);
   background: transparent;
   color: var(--text);
+}
+.tb-zoom {
+  min-width: 52px;
+  height: 32px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.tb-zoom:hover {
+  background: var(--subtle-hover);
 }
 .tb-button:hover {
   background: var(--subtle-hover);
@@ -1017,6 +1084,65 @@ body,
   outline: 2px dashed var(--accent);
   outline-offset: -16px;
 }
+.recent {
+  width: min(760px, 100%);
+  margin-top: 12px;
+}
+.recent header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  padding: 0 4px;
+}
+.recent h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.recent-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 8px;
+}
+.recent-file {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius-lg);
+  background: var(--layer-alt);
+  color: var(--text);
+  text-align: left;
+}
+.recent-file:hover {
+  border-color: var(--stroke-strong);
+}
+.recent-tile {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--kind) 12%, transparent);
+}
+.recent-text {
+  display: grid;
+  min-width: 0;
+}
+.recent-name,
+.recent-where {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.recent-where {
+  color: var(--text-2);
+  font-size: 12px;
+}
 .welcome .hint {
   font-size: 12px;
   color: var(--text-3);
@@ -1073,6 +1199,13 @@ body,
   box-shadow: var(--shadow-dialog);
   animation: dialog-in 160ms cubic-bezier(0, 0, 0, 1);
   user-select: text;
+}
+.modal.settings {
+  /* One height for every tab, so the dialog doesn't jump under the pointer. */
+  height: min(720px, calc(100vh - 64px));
+}
+.modal.settings .modal-body {
+  flex: 1;
 }
 .modal.wide {
   width: min(720px, calc(100vw - 32px));
@@ -1162,6 +1295,39 @@ body,
   gap: 8px;
   padding: 4px 0;
   border-bottom: 1px solid var(--stroke);
+}
+.shortcut-table h3 {
+  margin: 20px 0 4px;
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+.shortcut-row:last-child {
+  border-bottom: 0;
+}
+.shortcut-search {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius);
+  background: var(--layer-alt);
+}
+.shortcut-search:focus-within {
+  border-color: var(--accent);
+}
+.shortcut-search input {
+  flex: 1;
+  border: 0;
+  outline: none !important;
+  background: none;
+  color: var(--text);
+  font: inherit;
 }
 .shortcut-key {
   height: 28px;
@@ -3212,7 +3378,14 @@ input[type='range'] {
   color: #0563c1;
 }
 .office-slides {
-  padding: 16px 0;
+  /* The viewer fits slides to this box: leave room around them, and keep a whole slide in view. */
+  width: min(100% - 48px, 1080px);
+  margin: 0 auto;
+  padding: 24px 0;
+}
+.office-slides [data-slide-index] {
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px var(--stroke);
 }
 /* PowerPoint 97-2003 slides (preview/ppt.ts): text on blank slides. */
 .ppt-legacy {
