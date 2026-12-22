@@ -68,8 +68,8 @@ pub(crate) fn write_atomic(path: &std::path::Path, data: &[u8]) -> Result<(), St
         "{}.glance-tmp",
         path.extension().and_then(|e| e.to_str()).unwrap_or("")
     ));
-    std::fs::write(&tmp, data).map_err(|e| e.to_string())?;
-    std::fs::rename(&tmp, path).map_err(|e| {
+    // A full disk or a lost network drive must not leave half a file behind.
+    std::fs::write(&tmp, data).and_then(|()| std::fs::rename(&tmp, path)).map_err(|e| {
         let _ = std::fs::remove_file(&tmp);
         e.to_string()
     })

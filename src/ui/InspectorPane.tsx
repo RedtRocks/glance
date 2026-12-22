@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks'
 import type { Doc } from '../state/documents'
-import { inspectorOpen, toast } from '../state/ui'
+import { report, inspectorOpen, toast } from '../state/ui'
 import * as platform from '../platform'
 import { Icon } from './Icon'
 import { intlLocale, locale, t } from '../i18n'
@@ -162,7 +162,7 @@ export function InspectorPane({ doc }: { doc: Doc }) {
                 </button>
               )}
               {meta.can_remove_location && (
-                <button class="btn" onClick={() => void removeLocation()}>
+                <button class="btn" onClick={() => report(removeLocation())}>
                   {t('Remove Location')}
                 </button>
               )}

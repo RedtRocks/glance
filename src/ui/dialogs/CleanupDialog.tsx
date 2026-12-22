@@ -2,7 +2,7 @@ import { useState } from 'preact/hooks'
 import type { CleanupOptions } from '../../core/cleanup'
 import type { PdfDoc } from '../../state/documents'
 import { cleanup } from '../../state/pdfModules'
-import { cleanupOpen, toast, withBusy } from '../../state/ui'
+import { report, cleanupOpen, toast, withBusy } from '../../state/ui'
 import { Modal } from './Dialog'
 import { intlLocale, msg, t } from '../../i18n'
 
@@ -59,7 +59,7 @@ export function CleanupDialog({ doc }: { doc: PdfDoc }) {
           <button class="btn" onClick={close}>
             {t('Cancel')}
           </button>
-          <button class="btn primary" disabled={!any} onClick={() => void run()}>
+          <button class="btn primary" disabled={!any} onClick={() => report(run())}>
             {t('Clean up')}
           </button>
         </>

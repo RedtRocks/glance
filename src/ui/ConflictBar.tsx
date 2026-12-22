@@ -5,6 +5,7 @@ import { conflicts } from '../state/versions'
 import * as platform from '../platform'
 import { InfoBar } from './InfoBar'
 import { t } from '../i18n'
+import { report } from '../state/ui'
 
 /** Shown when another app changed the file: autosave waits until the user decides. */
 export function ConflictBar({ doc }: { doc: Doc }) {
@@ -25,7 +26,7 @@ export function ConflictBar({ doc }: { doc: Doc }) {
           <button class="btn" onClick={() => void reload()}>
             {t('Reload')}
           </button>
-          <button class="btn primary" onClick={() => void save(doc)}>
+          <button class="btn primary" onClick={() => report(save(doc))}>
             {t('Keep my version…')}
           </button>
         </>

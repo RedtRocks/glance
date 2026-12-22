@@ -36,8 +36,7 @@ import {
 } from '../core/textLayout'
 import * as engine from '../image/engine'
 import * as platform from '../platform'
-import { openPdf } from '../pdf/engine'
-import { serialize } from './actions'
+import { openSerialized } from './actions'
 import { activeDoc, docs, ImageDoc, PdfDoc, type Doc } from './documents'
 
 import { record, reveal, type AiChange } from './aiChanges'
@@ -153,7 +152,7 @@ interface PageModel {
 const PX_PER_PT = 3
 
 async function pdfSnapshot(d: PdfDoc, page: number): Promise<Snapshot> {
-  const proxy: PDFDocumentProxy = d.markup.peek().some((m) => m.page === page) ? await openPdf(await serialize(d), d.password) : d.proxy.peek()!
+  const proxy: PDFDocumentProxy = d.markup.peek().some((m) => m.page === page) ? await openSerialized(d) : d.proxy.peek()!
   try {
     const pg = await proxy.getPage(page + 1)
     const base = pg.getViewport({ scale: 1, rotation: 0 })
@@ -405,6 +404,7 @@ function editableTab(tab: unknown): PdfDoc | ImageDoc {
   else d = docs.value.find((x) => x.id === tab || (x.path.peek() !== null && samePath(x.path.peek()!, String(tab), platform.pathPolicy)))
   if (!d) throw new ToolError(tab ? `No open tab "${String(tab)}". glance_list_open lists the tabs.` : 'No document is open in Glance.')
   if (!(d instanceof PdfDoc || d instanceof ImageDoc)) throw new ToolError(`${d.name.peek()} isn’t a PDF or image, so its text can’t be edited here`)
+  if (d instanceof PdfDoc && d.locked.peek()) throw new ToolError(`${d.name.peek()} is locked against changes. The user can choose File > Unlock Editing and enter its password.`)
   return d
 }
 

@@ -10,7 +10,7 @@ import * as versions from './versions'
 export async function signWithCertificate(doc = activeDoc.value): Promise<void> {
   if (!(doc instanceof PdfDoc)) return
   if (!platform.signatureCheckAvailable) return toast(t('Signing with a certificate needs the Glance app for Windows.'), 'error')
-  if (doc.encrypted) return alertDialog(t('Can’t sign a password-protected PDF'), t('Remove the password protection first, then sign the document.'))
+  if (doc.locked.peek() || doc.protection.peek()) return alertDialog(t('Can’t sign a password-protected PDF'), t('Choose File → Remove Password first, then sign the document.'))
   // The signature covers the file as saved, so everything must be saved first.
   if (!doc.path.peek() || doc.dirty.peek()) {
     await save(doc)

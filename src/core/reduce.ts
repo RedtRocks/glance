@@ -3,8 +3,9 @@
  * PDF. Pixel work is injected (the app uses OffscreenCanvas), so this module only
  * finds the images, hands them over and swaps in smaller streams when they win.
  */
-import { PDFDocument, PDFName, PDFNumber, PDFRawStream, PDFRef, decodePDFRawStream } from '@cantoo/pdf-lib'
+import { PDFName, PDFNumber, PDFRawStream, PDFRef, decodePDFRawStream } from '@cantoo/pdf-lib'
 import { collectGarbage } from './gc'
+import { loadForEditing } from './pdfLoad'
 
 export interface SourceImage {
   /** 'jpeg': DCT bytes as stored; 'rgb'/'gray': raw 8-bit samples. */
@@ -39,7 +40,7 @@ export const REDUCE_PRESETS: Record<'smaller' | 'balanced' | 'quality', ReduceOp
 const N = (s: string) => PDFName.of(s)
 
 export async function reduceFileSize(bytes: Uint8Array, o: ReduceOptions, recompress: Recompress): Promise<{ bytes: Uint8Array; images: number; before: number; after: number }> {
-  const doc = await PDFDocument.load(bytes, { updateMetadata: false })
+  const doc = await loadForEditing(bytes)
   let images = 0
   for (const [ref, obj] of doc.context.enumerateIndirectObjects()) {
     if (!(obj instanceof PDFRawStream) || obj.dict.get(N('Subtype'))?.toString() !== '/Image') continue

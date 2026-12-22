@@ -11,7 +11,7 @@ import { imageSelection } from './imageState'
 import { showDialog, toast, withBusy } from './ui'
 import { pageOps } from './pdfModules'
 import { afterWrite, beforeOverwrite, checkDisk, redactedDocs, rememberStamp } from './versions'
-import { offerToDeleteRedactedVersions } from './actions'
+import { offerToDeleteRedactedVersions, saveFailed } from './actions'
 import { msg, t } from '../i18n'
 
 export function editableImage(doc: Doc | null = activeDoc.value): ImageDoc | null {
@@ -200,8 +200,18 @@ export async function saveImage(doc: ImageDoc, opts: { auto?: boolean } = {}): P
   if (disk === 'cancel') return
   if (disk === 'copy') return saveImageAs(doc)
   await beforeOverwrite(doc, path)
-  if (opts.auto) await writeImage(doc, path, extOf(path), 92)
-  else await withBusy(t('Saving…'), () => writeImage(doc, path, extOf(path), 92))
+  await doc.settled()
+  const version = doc.historyVersion.peek()
+  try {
+    if (opts.auto) await writeImage(doc, path, extOf(path), 92)
+    else await withBusy(t('Saving…'), () => writeImage(doc, path, extOf(path), 92))
+  } catch (e) {
+    if (opts.auto) throw e
+    if (await saveFailed(doc, e)) await saveImageAs(doc)
+    return
+  }
+  // Edited while the file was being written: leave it all for the next save.
+  if (doc.historyVersion.peek() !== version) return
   if (doc.redactions.peek().length) redactedDocs.add(doc)
   // Markup is now part of the pixels.
   if (doc.markup.peek().length || doc.redactions.peek().length) {
@@ -225,7 +235,12 @@ export async function saveImageAs(doc: ImageDoc, format: ExportFormat = 'png', q
   if (!target) return
   const chosen = EXPORT_FORMATS.find((f) => (f.exts as readonly string[]).includes(extOf(target)))?.id ?? format
   if (switchTo) await afterWrite(target, msg('Before replacing'))
-  await withBusy(t('Saving…'), () => writeImage(doc, target, chosen, quality, profile))
+  try {
+    await withBusy(t('Saving…'), () => writeImage(doc, target, chosen, quality, profile))
+  } catch (e) {
+    if (await saveFailed(doc, e)) await saveImageAs(doc, format, quality, switchTo, profile)
+    return
+  }
   if (switchTo) await afterWrite(target, msg('Saved'))
   if (switchTo && chosen !== 'pdf') {
     const old = doc.path.value

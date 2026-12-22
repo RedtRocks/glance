@@ -109,12 +109,7 @@ pub async fn save_image(request: Request<'_>) -> Result<(), String> {
     };
     tauri::async_runtime::spawn_blocking(move || {
         let bytes = encode_with_profile(&format, width, height, &rgba, quality, profile)?;
-        let tmp = path.with_extension(format!("{format}.glance-tmp"));
-        std::fs::write(&tmp, bytes).map_err(|e| e.to_string())?;
-        std::fs::rename(&tmp, &path).map_err(|e| {
-            let _ = std::fs::remove_file(&tmp);
-            e.to_string()
-        })
+        crate::commands::write_atomic(&path, &bytes)
     })
     .await
     .map_err(|e| e.to_string())?

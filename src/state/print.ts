@@ -7,8 +7,7 @@ import { ImageDoc, type Doc } from './documents'
 import * as engine from '../image/engine'
 import { imageUrlAsync } from '../platform'
 import { withBusy } from './ui'
-import { openPdf } from '../pdf/engine'
-import { serialize } from './actions'
+import { openSerialized } from './actions'
 import { t } from '../i18n'
 
 const PRINT_SCALE = 150 / 72 // 150 DPI keeps memory reasonable for long documents
@@ -16,7 +15,7 @@ const PRINT_SCALE = 150 / 72 // 150 DPI keeps memory reasonable for long documen
 async function pdfPages(doc: Extract<Doc, { kind: 'pdf' }>, root: HTMLElement): Promise<void> {
   // Print what would be saved: markup and filled-in form fields included.
   const needsSerialize = doc.markup.peek().length > 0 || doc.formsEdited
-  const proxy = needsSerialize ? await openPdf(await serialize(doc)) : doc.proxy.value
+  const proxy = needsSerialize ? await openSerialized(doc) : doc.proxy.value
   if (!proxy) return
   for (let i = 1; i <= proxy.numPages; i++) {
     const page = await proxy.getPage(i)

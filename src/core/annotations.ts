@@ -43,6 +43,7 @@ import {
 } from '@cantoo/pdf-lib'
 import { collectGarbage } from './gc'
 import { MARKER_KEY, NOTE_SIZE, headPath, outlinePath, paintBounds, textBoxLayout, type Color, type Markup, type Rect } from './markup'
+import { loadForEditing } from './pdfLoad'
 
 const FLIP: [number, number, number, number, number, number] = [1, 0, 0, -1, 0, 0]
 const rgbOf = (c: Color) => rgb(c[0], c[1], c[2])
@@ -321,7 +322,7 @@ export async function writeMarkup(
   markup: Markup[],
   options: { objectStreams?: boolean; loadFont?: FontSource } = {}
 ): Promise<Uint8Array> {
-  const doc = await PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false })
+  const doc = await loadForEditing(bytes)
   const ctx: Ctx = { doc, embedded: new Map(), standard: new Map(), fonts: new Map(), loadFont: options.loadFont }
   const pages = doc.getPages()
   for (const m of markup) {
@@ -381,7 +382,7 @@ function streamBytes(obj: unknown): Uint8Array | null {
  * Returns the PDF without them; foreign annotations stay in place.
  */
 export async function extractMarkup(bytes: Uint8Array): Promise<{ bytes: Uint8Array; markup: Markup[] }> {
-  const doc = await PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false })
+  const doc = await loadForEditing(bytes)
   const markup: Markup[] = []
   let removed = false
   doc.getPages().forEach((page, pageIndex) => {

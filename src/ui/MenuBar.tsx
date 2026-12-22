@@ -26,7 +26,7 @@ export const MENUS: Record<'none' | 'pdf' | 'image' | 'model' | 'preview' | 'not
     Help: HELP
   },
   pdf: {
-    File: ['file.open', 'file.openWith', 'file.newFromClipboard', 'file.scan', 'file.newWindow', '-', 'file.save', 'file.saveAs', 'file.versions', 'file.export', 'file.split', 'file.cleanup', 'file.reduce', '-', 'file.share', 'file.print', '-', 'file.close', '-', 'file.makeDefault', 'file.settings'],
+    File: ['file.open', 'file.openWith', 'file.newFromClipboard', 'file.scan', 'file.newWindow', '-', 'file.save', 'file.saveAs', 'file.versions', 'file.export', 'file.split', 'file.cleanup', 'file.reduce', '-', 'file.unlock', 'file.removePassword', '-', 'file.share', 'file.print', '-', 'file.close', '-', 'file.makeDefault', 'file.settings'],
     Edit: ['edit.undo', 'edit.redo', '-', 'edit.delete', 'edit.selectAll', 'edit.find', '-', 'edit.addBookmark', '-', 'tools.ocr'],
     View: [
       '#Sidebar', 'view.hideSidebar', 'view.thumbnails', 'view.toc', 'view.notes', 'view.bookmarks', '-',

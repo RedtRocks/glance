@@ -1,6 +1,8 @@
-import { signal } from '@preact/signals'
+import { computed, signal } from '@preact/signals'
 import type { ComponentChildren } from 'preact'
 import { t } from '../i18n'
+import { isWindows } from '../platform'
+import { explainFileError } from '../core/fileErrors'
 
 export interface DialogButton<T> {
   label: string
@@ -9,6 +11,7 @@ export interface DialogButton<T> {
 }
 
 export interface DialogRequest {
+  id: number
   title: string
   body: ComponentChildren
   buttons: DialogButton<unknown>[]
@@ -17,12 +20,15 @@ export interface DialogRequest {
   resolve: (value: unknown) => void
 }
 
-export const dialog = signal<DialogRequest | null>(null)
+/** Requests waiting for an answer. One shows at a time, so none is ever dropped unanswered. */
+export const dialogs = signal<DialogRequest[]>([])
+export const dialog = computed(() => dialogs.value[0] ?? null)
+let dialogSeq = 0
 
 /** Fluent-style content dialog. Resolves with the clicked button's value (or null on Esc). */
-export function showDialog<T>(opts: Omit<DialogRequest, 'resolve' | 'buttons'> & { buttons: DialogButton<T>[] }): Promise<T | null> {
+export function showDialog<T>(opts: Omit<DialogRequest, 'id' | 'resolve' | 'buttons'> & { buttons: DialogButton<T>[] }): Promise<T | null> {
   return new Promise((resolve) => {
-    dialog.value = { ...opts, resolve: resolve as (v: unknown) => void } as DialogRequest
+    dialogs.value = [...dialogs.value, { ...opts, id: ++dialogSeq, resolve: resolve as (v: unknown) => void } as DialogRequest]
   })
 }
 
@@ -56,13 +62,24 @@ export function toast(text: string, kind: Toast['kind'] = 'info'): void {
   setTimeout(() => (toasts.value = toasts.value.filter((x) => x.id !== item.id)), kind === 'error' ? 7000 : 3500)
 }
 
-export const busy = signal<string | null>(null)
+/** Runs something nobody waits for; if it fails, says so instead of doing nothing. */
+export function report(work: Promise<unknown>): void {
+  work.catch((e) => {
+    console.error(e)
+    toast(explainFileError(e, isWindows), 'error')
+  })
+}
+
+const busyStack = signal<{ label: string }[]>([])
+/** What's running, shown while it lasts; the most recent when several overlap. */
+export const busy = computed(() => busyStack.value.at(-1)?.label ?? null)
 export async function withBusy<T>(label: string, fn: () => Promise<T>): Promise<T> {
-  busy.value = label
+  const entry = { label }
+  busyStack.value = [...busyStack.value, entry]
   try {
     return await fn()
   } finally {
-    busy.value = null
+    busyStack.value = busyStack.value.filter((b) => b !== entry)
   }
 }
 

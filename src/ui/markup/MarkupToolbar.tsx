@@ -279,7 +279,7 @@ export function MarkupToolbar() {
   useEffect(() => {
     if (markupBar.value) void listFonts()
   }, [markupBar.value])
-  if (!markupBar.value || !doc) return null
+  if (!markupBar.value || !doc || (doc.kind === 'pdf' && doc.locked.value)) return null
   const selectTool = IMAGE_SELECT.find(([id]) => id === tool.value)
   const sel = selectedMarkup(doc)
   const st = sel?.style ?? style.value
