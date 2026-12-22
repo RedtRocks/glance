@@ -19,8 +19,10 @@ type Editable = Extract<Doc, { historyVersion: unknown }>
 
 /** What a save would write, by reference; unknown while PDF form fields have unsaved input. */
 function fingerprint(d: Editable): Fingerprint {
+  // Not in a file yet (clipboard, scan): nothing on disk it could be the same as.
+  if (!d.path.peek()) return null
   if (d instanceof ImageDoc) return [d.raster.peek(), d.markup.peek(), d.redactions.peek()]
-  return d.formsEdited ? null : [d.bytes, d.markup.peek(), d.redactions.peek()]
+  return d.formsEdited ? null : [d.bytes, d.markup.peek(), d.redactions.peek(), d.protection.peek()]
 }
 
 /** When a PDF form field last received input. */

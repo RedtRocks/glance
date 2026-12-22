@@ -4,6 +4,7 @@ import { exportOpen } from '../../state/imageState'
 import { exportPagesAsImages, exportSelectedPages, type PageImageFormat } from '../../state/actions'
 import { Modal } from './Dialog'
 import { msg, t } from '../../i18n'
+import { report } from '../../state/ui'
 
 type Format = 'pdf' | PageImageFormat
 const FORMATS: [Format, string][] = [
@@ -34,9 +35,9 @@ export function PdfExportDialog({ doc }: { doc: PdfDoc }) {
     if (format === 'pdf') {
       if (which === 'all') doc.selection.value = [...Array(doc.pageCount.value).keys()]
       else if (which === 'current') doc.selection.value = [doc.current.value]
-      void exportSelectedPages(doc, lock ? { protect: { password, allowPrinting: allow.printing, allowCopying: allow.copying, allowEditing: allow.editing } } : {})
+      report(exportSelectedPages(doc, lock ? { protect: { password, allowPrinting: allow.printing, allowCopying: allow.copying, allowEditing: allow.editing } } : {}))
     } else {
-      void exportPagesAsImages(doc, { format, dpi, quality, which })
+      report(exportPagesAsImages(doc, { format, dpi, quality, which }))
     }
   }
 

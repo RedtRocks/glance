@@ -3,7 +3,7 @@ import type { PdfDoc } from '../../state/documents'
 import { DEFAULT_STAMPS, hasStamps, parsePageRange, type Slot, type StampEnv, type StampFont, type StampOptions, type TextWatermark } from '../../core/stampOptions'
 import { openPdf } from '../../pdf/engine'
 import * as platform from '../../platform'
-import { stampOpen, toast, withBusy } from '../../state/ui'
+import { report, stampOpen, toast, withBusy } from '../../state/ui'
 import { msg, t } from '../../i18n'
 import { Modal } from './Dialog'
 
@@ -164,7 +164,7 @@ export function StampDialog({ doc }: { doc: PdfDoc }) {
           <button class="btn" onClick={close}>
             {t('Cancel')}
           </button>
-          <button class="btn primary" disabled={!selected?.length || !hasStamps(o)} onClick={() => void apply()}>
+          <button class="btn primary" disabled={!selected?.length || !hasStamps(o)} onClick={() => report(apply())}>
             {t('Add')}
           </button>
         </>

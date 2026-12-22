@@ -2,9 +2,8 @@
 import type { OcrPageWords } from '../core/ocrLayer'
 import * as engine from '../image/engine'
 import * as platform from '../platform'
-import { openPdf } from '../pdf/engine'
 import { activeDoc, ImageDoc, PdfDoc } from './documents'
-import { serialize } from './actions'
+import { openSerialized } from './actions'
 import { showDialog, toast, withBusy } from './ui'
 import { msg, t } from '../i18n'
 
@@ -44,7 +43,7 @@ export async function recognizePdfText(doc: PdfDoc | null = activeDoc.value?.kin
   let language = ''
   await withBusy(t('Recognizing text…'), async () => {
     // Render with markup and form values so what's visible is what gets read.
-    const proxy = await openPdf(await serialize(doc))
+    const proxy = await openSerialized(doc)
     const found: OcrPageWords[] = []
     try {
       for (const index of pages) {

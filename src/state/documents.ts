@@ -1,4 +1,4 @@
-import { computed, signal, type Signal } from '@preact/signals'
+import { batch, computed, signal, type Signal } from '@preact/signals'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import { History } from './history'
 import { openPdf, readOutline, PasswordRequired, type OutlineNode } from '../pdf/engine'
@@ -10,6 +10,8 @@ import { t } from '../i18n'
 import type { Affine } from '../core/image/transform'
 import { previewExt, previewFlavor, type PreviewFlavor } from '../core/previews'
 import { pathKey } from '../core/paths'
+import type { Protection } from '../core/protect'
+import { toast } from './ui'
 
 let seq = 0
 const nextId = (): string => `doc${++seq}`
@@ -58,7 +60,15 @@ export class PdfDoc extends BaseDoc implements MarkupHost {
   readonly redactions = signal<Redaction[]>([])
   readonly history = new History<Snapshot>(40)
   readonly historyVersion = signal(0)
-  encrypted = false
+  /**
+   * Why the pages can't be changed: the author restricted the file, or its protection
+   * is of a kind Glance can't take off. `bytes` then stay encrypted.
+   */
+  readonly locked = signal<'restricted' | 'unsupported' | null>(null)
+  /** Set for a protected file that is open for editing: `bytes` are plain, and saving protects them again. */
+  readonly protection = signal<Protection | null>(null)
+  /** The protected file as it was read, for as long as `bytes` still say the same. */
+  original: { file: Uint8Array; plain: Uint8Array } | null = null
 
   constructor(name: string, path: string | null, convertedFrom: string | null = null) {
     super(name, path)
@@ -71,27 +81,56 @@ export class PdfDoc extends BaseDoc implements MarkupHost {
     this.jump.value = { page: p, seq: (this.jump.peek()?.seq ?? 0) + 1 }
   }
 
-  async load(bytes: Uint8Array): Promise<void> {
+  /**
+   * Shows these bytes. `commit` runs in the same step as the switch: anything watching
+   * (autosave above all) must never see the new content while the document still says
+   * it is unchanged, or it takes the edit for what is on disk and drops it.
+   */
+  async load(bytes: Uint8Array, commit?: () => void): Promise<void> {
     const proxy = await openPdf(bytes, this.password)
     const old = this.proxy.peek()
-    this.bytes = bytes
-    this.proxy.value = proxy
-    this.pageCount.value = proxy.numPages
-    this.current.value = Math.min(this.current.peek(), proxy.numPages - 1)
-    this.selection.value = this.selection.peek().filter((i) => i < proxy.numPages)
-    this.revision.value++
+    batch(() => {
+      this.bytes = bytes
+      this.proxy.value = proxy
+      this.pageCount.value = proxy.numPages
+      this.current.value = Math.min(this.current.peek(), proxy.numPages - 1)
+      this.selection.value = this.selection.peek().filter((i) => i < proxy.numPages)
+      this.revision.value++
+      commit?.()
+    })
     readOutline(proxy).then((o) => (this.outline.value = o)).catch(() => (this.outline.value = []))
     if (old) void old.loadingTask.destroy()
+  }
+
+  /** The file's own bytes when nothing changed yet: certificate signatures cover these. */
+  get signedBytes(): Uint8Array {
+    return this.original && this.original.plain === this.bytes ? this.original.file : this.bytes
+  }
+
+  private lockedMessage(): string {
+    return this.locked.peek() === 'restricted'
+      ? t('This PDF is locked against changes. Choose Unlock Editing to enter its password.')
+      : t('Glance can’t change PDFs with this kind of protection.')
   }
 
   private snapshot(): Snapshot {
     return { bytes: this.bytes, markup: this.markup.peek(), redactions: this.redactions.peek() }
   }
 
+  /** Marks one more edit; call inside the batch that makes it. */
+  private changed(): void {
+    this.historyVersion.value++
+    this.dirty.value = true
+  }
+
   private async restore(snap: Snapshot): Promise<void> {
-    if (snap.bytes !== this.bytes) await this.load(snap.bytes)
-    this.markup.value = snap.markup
-    this.redactions.value = snap.redactions
+    const commit = (): void => {
+      this.markup.value = snap.markup
+      this.redactions.value = snap.redactions
+      this.changed()
+    }
+    if (snap.bytes !== this.bytes) await this.load(snap.bytes, commit)
+    else batch(commit)
   }
 
   private queue: Promise<unknown> = Promise.resolve()
@@ -104,6 +143,11 @@ export class PdfDoc extends BaseDoc implements MarkupHost {
     const run = this.queue.then(fn, fn)
     this.queue = run.catch(() => undefined)
     return run
+  }
+
+  /** Waits for operations already started, so closing right after Rotate sees the edit. */
+  settled(): Promise<void> {
+    return this.exclusive(async () => undefined)
   }
 
   /**
@@ -137,29 +181,31 @@ export class PdfDoc extends BaseDoc implements MarkupHost {
     op: (bytes: Uint8Array) => Promise<Uint8Array | { bytes: Uint8Array; markup?: Markup[]; pages?: PageMap }>,
     pages?: PageMap
   ): Promise<void> {
-    if (this.encrypted) throw new Error(t('Remove the password protection before editing pages of this PDF.'))
+    if (this.locked.peek()) throw new Error(this.lockedMessage())
     const before = this.snapshot()
     const result = await op(await this.currentBytes())
     const next = result instanceof Uint8Array ? { bytes: result } : result
-    await this.load(next.bytes)
-    pages ??= next.pages
-    if (pages) {
-      this.markup.value = remapPages(this.markup.peek(), pages)
-      this.redactions.value = remapPages(this.redactions.peek(), pages)
-    }
-    if (next.markup?.length) this.markup.value = [...this.markup.peek(), ...next.markup]
-    this.history.push(label, before)
-    this.historyVersion.value++
-    this.dirty.value = true
+    await this.load(next.bytes, () => {
+      pages ??= next.pages
+      if (pages) {
+        this.markup.value = remapPages(this.markup.peek(), pages)
+        this.redactions.value = remapPages(this.redactions.peek(), pages)
+      }
+      if (next.markup?.length) this.markup.value = [...this.markup.peek(), ...next.markup]
+      this.history.push(label, before)
+      this.changed()
+    })
   }
 
   /** Markup/redaction edits: no page re-render, still one undo step each. */
   edit(label: string, change: { markup?: Markup[]; redactions?: Redaction[] }): void {
-    this.history.push(label, this.snapshot())
-    if (change.markup) this.markup.value = change.markup
-    if (change.redactions) this.redactions.value = change.redactions
-    this.historyVersion.value++
-    this.dirty.value = true
+    if (this.locked.peek()) return toast(this.lockedMessage())
+    batch(() => {
+      this.history.push(label, this.snapshot())
+      if (change.markup) this.markup.value = change.markup
+      if (change.redactions) this.redactions.value = change.redactions
+      this.changed()
+    })
   }
 
   async undo(): Promise<void> {
@@ -172,11 +218,7 @@ export class PdfDoc extends BaseDoc implements MarkupHost {
 
   private async step(dir: 'undo' | 'redo'): Promise<void> {
     const entry = dir === 'undo' ? this.history.undo(this.snapshot()) : this.history.redo(this.snapshot())
-    if (entry) {
-      await this.restore(entry.state)
-      this.historyVersion.value++
-      this.dirty.value = true
-    }
+    if (entry) await this.restore(entry.state)
   }
 
 }
@@ -250,6 +292,11 @@ export class ImageDoc extends BaseDoc implements MarkupHost {
     return run
   }
 
+  /** Waits for operations already started. */
+  settled(): Promise<void> {
+    return this.exclusive(async () => undefined)
+  }
+
   private snapshot(): ImageSnapshot {
     return { raster: this.raster.peek(), markup: this.markup.peek(), redactions: this.redactions.peek() }
   }
@@ -264,50 +311,50 @@ export class ImageDoc extends BaseDoc implements MarkupHost {
       const current = this.raster.peek()
       if (!current) throw new Error('image not loaded')
       const next = await op(current)
+      batch(() => {
+        this.history.push(label, this.snapshot())
+        if (geometry && (this.markup.peek().length || this.redactions.peek().length)) {
+          const moved = transformForImage(this.markup.peek(), this.redactions.peek(), geometry(current, next), current, next)
+          this.markup.value = moved.markup
+          this.redactions.value = moved.redactions
+        }
+        this.raster.value = next
+        this.natural.value = { width: next.width, height: next.height }
+        this.historyVersion.value++
+        this.dirty.value = true
+      })
+    })
+  }
+
+  edit(label: string, change: { markup?: Markup[]; redactions?: Redaction[] }): void {
+    batch(() => {
       this.history.push(label, this.snapshot())
-      if (geometry && (this.markup.peek().length || this.redactions.peek().length)) {
-        const moved = transformForImage(this.markup.peek(), this.redactions.peek(), geometry(current, next), current, next)
-        this.markup.value = moved.markup
-        this.redactions.value = moved.redactions
-      }
-      this.raster.value = next
-      this.natural.value = { width: next.width, height: next.height }
+      if (change.markup) this.markup.value = change.markup
+      if (change.redactions) this.redactions.value = change.redactions
       this.historyVersion.value++
       this.dirty.value = true
     })
   }
 
-  edit(label: string, change: { markup?: Markup[]; redactions?: Redaction[] }): void {
-    this.history.push(label, this.snapshot())
-    if (change.markup) this.markup.value = change.markup
-    if (change.redactions) this.redactions.value = change.redactions
-    this.historyVersion.value++
-    this.dirty.value = true
-  }
-
   private restore(s: ImageSnapshot): void {
-    this.raster.value = s.raster
-    if (s.raster) this.natural.value = { width: s.raster.width, height: s.raster.height }
-    this.markup.value = s.markup
-    this.redactions.value = s.redactions
+    batch(() => {
+      this.raster.value = s.raster
+      if (s.raster) this.natural.value = { width: s.raster.width, height: s.raster.height }
+      this.markup.value = s.markup
+      this.redactions.value = s.redactions
+      this.historyVersion.value++
+      this.dirty.value = true
+    })
   }
 
   async undo(): Promise<void> {
     const e = this.history.undo(this.snapshot())
-    if (e) {
-      this.restore(e.state)
-      this.historyVersion.value++
-      this.dirty.value = true
-    }
+    if (e) this.restore(e.state)
   }
 
   async redo(): Promise<void> {
     const e = this.history.redo(this.snapshot())
-    if (e) {
-      this.restore(e.state)
-      this.historyVersion.value++
-      this.dirty.value = true
-    }
+    if (e) this.restore(e.state)
   }
 }
 

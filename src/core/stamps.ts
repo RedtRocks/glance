@@ -6,6 +6,7 @@
 export * from './stampOptions'
 import { expandTokens, parsePageRange, type Slot, type StampEnv, type StampFont, type StampOptions } from './stampOptions'
 import { concatTransformationMatrix, degrees, PDFDocument, PDFFont, PDFPage, popGraphicsState, pushGraphicsState, rgb, StandardFonts } from '@cantoo/pdf-lib'
+import { loadForEditing } from './pdfLoad'
 
 function hexColor(hex: string) {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex)
@@ -156,7 +157,7 @@ export async function stampPdf(
   env: StampEnv,
   numbering?: { index: number; pageCount: number }
 ): Promise<Uint8Array> {
-  const doc = await PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false })
+  const doc = await loadForEditing(bytes)
   const pageCount = numbering?.pageCount ?? doc.getPageCount()
   const selected = parsePageRange(o.pages, pageCount)
   if (!selected) throw new Error(`“${o.pages}” isn’t a page range. Use something like 1-3, 5, 8-.`)
@@ -175,7 +176,7 @@ export async function stampPdf(
 
 /** Page `index` alone, for previewing stamps without reprocessing the whole file. */
 export async function extractPage(bytes: Uint8Array, index: number): Promise<Uint8Array> {
-  const src = await PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false })
+  const src = await loadForEditing(bytes)
   const out = await PDFDocument.create({ updateMetadata: false })
   const [page] = await out.copyPages(src, [index])
   out.addPage(page)

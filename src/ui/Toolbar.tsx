@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { activeDoc, type Doc } from '../state/documents'
 import { settings } from '../state/settings'
-import { runCommand, keysFor } from '../state/commands'
+import { isEnabled, runCommand, keysFor } from '../state/commands'
 import { displayCombo } from '../core/shortcuts'
 import { parsePageInput, showPageButtons, showPageNumberField } from '../core/pageControls'
 import { aiOpen, findOpen, findQuery, menuOpen, sidebarVisible } from '../state/ui'
@@ -41,6 +41,7 @@ function Btn({ icon, label, command, onClick, pressed, extra = '' }: { icon: Ico
       title={tip(label, command)}
       aria-label={label}
       aria-pressed={pressed}
+      disabled={!!command && !isEnabled(command)}
       onClick={onClick ?? (() => command && void runCommand(command))}
     >
       <Icon name={icon} />
@@ -202,6 +203,7 @@ export const TOOLBAR_ITEMS: ToolbarItem[] = [
         class="tb-button"
         title={rotateTip()}
         aria-label={t('Rotate')}
+        disabled={!isEnabled('tools.rotateLeft')}
         onClick={(e) => void runCommand(e.altKey ? 'tools.rotateRight' : 'tools.rotateLeft')}
       >
         <Icon name="rotateLeft" />
@@ -218,7 +220,7 @@ export const TOOLBAR_ITEMS: ToolbarItem[] = [
     id: 'highlight',
     label: msg('Highlight'),
     applies: isPdf,
-    render: (c) => (c.doc?.kind === 'pdf' ? <HighlightButton doc={c.doc} /> : null)
+    render: (c) => (c.doc?.kind === 'pdf' && !c.doc.locked.value ? <HighlightButton doc={c.doc} /> : null)
   },
   {
     id: 'contactSheet',

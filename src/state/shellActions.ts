@@ -110,8 +110,8 @@ export async function shareDoc(doc: Doc | null = activeDoc.value): Promise<void>
     if (!path || doc.dirty.peek()) {
       const name = doc.name.peek()
       if (doc instanceof PdfDoc) {
-        const { serialize } = await import('./actions')
-        path = await platform.writeTemp(name.replace(/\.[^.]+$/, '') + '.pdf', await serialize(doc))
+        const { fileBytes } = await import('./actions')
+        path = await platform.writeTemp(name.replace(/\.[^.]+$/, '') + '.pdf', await fileBytes(doc))
       } else if (doc instanceof ImageDoc) {
         const { bytes, ext } = await imageBytes(doc)
         path = await platform.writeTemp(`${name.replace(/\.[^.]+$/, '')}.${ext}`, bytes)

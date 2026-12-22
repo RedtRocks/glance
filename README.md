@@ -143,7 +143,7 @@ Click a group to open it. Everything listed works today.
 - Signatures drawn with a mouse or pen (with pressure), captured with the camera, or imported from a photo, stored encrypted
 - Certificate signatures (Adobe, DocuSign and others): a banner says whether each is valid, who signed and when, and whether the document changed since. Sign with your own certificate or smart card
 - Redaction that truly removes content, and Remove Sensitive Text to find names, emails, phone, card and ID numbers
-- Page numbers, headers, footers and watermarks; password-protected export (AES-256); Reduce File Size; Clean Up PDF
+- Page numbers, headers, footers and watermarks; password-protected export (AES-256), editing PDFs that already have a password, and removing it; Reduce File Size; Clean Up PDF
 - Autosave and version history (File → Browse Versions)
 
 </details>

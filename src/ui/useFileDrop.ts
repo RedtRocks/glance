@@ -3,6 +3,7 @@ import { onFileDrop } from '../platform'
 import { docs, PdfDoc } from '../state/documents'
 import { insertFiles, openFiles } from '../state/actions'
 import { fileDragOver, pageDrag } from './dragState'
+import { report } from '../state/ui'
 
 /**
  * Files dropped from Explorer, the desktop, or another Glance window (Drag Out):
@@ -43,7 +44,7 @@ export function useFileDrop(): void {
       if (list && target?.targetDocId) {
         const doc = docs.peek().find((d) => d.id === target.targetDocId)
         if (doc instanceof PdfDoc) {
-          void insertFiles(doc, e.paths, target.insertAt ?? doc.pageCount.peek())
+          report(insertFiles(doc, e.paths, target.insertAt ?? doc.pageCount.peek()))
           return
         }
       }

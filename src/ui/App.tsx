@@ -1,7 +1,7 @@
 import { useEffect } from 'preact/hooks'
 import { activeDoc, activeId, docs, findByPath } from '../state/documents'
 import { isDark, settings } from '../state/settings'
-import { feedbackOpen, cleanupOpen, collageOpen, reduceOpen, scanOpen, stampOpen, customizeOpen, inspectorOpen, aiOpen, narrowWindow, signaturesOpen, redactTextOpen, findOpen, settingsOpen, sidebarVisible, slideshow, toast } from '../state/ui'
+import { busy, feedbackOpen, cleanupOpen, collageOpen, reduceOpen, scanOpen, stampOpen, customizeOpen, inspectorOpen, aiOpen, narrowWindow, signaturesOpen, redactTextOpen, findOpen, settingsOpen, sidebarVisible, slideshow, toast } from '../state/ui'
 import { confirmCloseWindow, openFiles } from '../state/actions'
 import { startAutosave } from '../state/autosave'
 import { restoreSession } from '../state/session'
@@ -50,6 +50,7 @@ import { RedactionBar } from './RedactionBar'
 import { ExternalAppBar } from './ExternalAppBar'
 import { InspectorPane } from './InspectorPane'
 import { ConflictBar } from './ConflictBar'
+import { LockBar } from './LockBar'
 import { SignatureBar } from './SignatureBar'
 import { SignaturesPane } from './SignaturesPane'
 import { AiSidebar } from './ai/AiSidebar'
@@ -80,9 +81,10 @@ function Viewer() {
       {sidebarVisible.value && narrowWindow.value && !phone && <div class="scrim" onClick={() => (sidebarVisible.value = false)} />}
       <main class="viewer" aria-label={doc.name.value}>
         {(doc.kind === 'pdf' || doc.kind === 'image') && <RedactionBar doc={doc} />}
-        <ExternalAppBar key={doc.id} doc={doc} />
+        <ExternalAppBar key={`app-${doc.id}`} doc={doc} />
         <ConflictBar doc={doc} />
-        {doc.kind === 'pdf' && <SignatureBar key={doc.id} doc={doc} />}
+        {doc.kind === 'pdf' && <LockBar doc={doc} />}
+        {doc.kind === 'pdf' && <SignatureBar key={`sig-${doc.id}`} doc={doc} />}
         <div class="viewer-stage">
           {doc.kind === 'pdf' && <PdfView key={doc.id} doc={doc} />}
           {doc.kind === 'image' && <ImageView key={doc.id} doc={doc} />}
@@ -189,7 +191,7 @@ export function App() {
       .then((u) => (unactivate = u))
     let unguard: (() => void) | undefined
     void platform
-      .onCloseRequested(confirmCloseWindow, () => docs.peek().some((d) => d.dirty.peek()))
+      .onCloseRequested(confirmCloseWindow, () => !!busy.peek() || docs.peek().some((d) => d.dirty.peek()))
       .then((u) => (unguard = u))
     return () => {
       dispose?.()

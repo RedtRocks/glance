@@ -1,4 +1,5 @@
 /** User-level operations shared by menus, toolbar, shortcuts and drag-and-drop. */
+import { batch } from '@preact/signals'
 import * as platform from '../platform'
 import type { Probe } from '../platform'
 import type * as PageOps from '../core/pageOps'
@@ -27,7 +28,9 @@ import { flushAutosave } from './autosave'
 import { msg, t } from '../i18n'
 import { mayHaveSignatures } from '../core/signatureStatus'
 import { PREVIEWS } from '../core/previews'
+import type { Protection } from '../core/protect'
 import { linuxInstallCommand } from '../core/packages'
+import { explainFileError } from '../core/fileErrors'
 
 async function ghostscriptInstallCommand(): Promise<string> {
   if (!platform.isTauri || platform.isWindows) return 'winget install ArtifexSoftware.GhostScript'
@@ -68,16 +71,119 @@ async function loadPdfDoc(doc: PdfDoc, bytes: Uint8Array): Promise<boolean> {
       )
       if (pw === null) return false
       doc.password = pw
-      doc.encrypted = true
     }
   }
+}
+
+/**
+ * Makes a protected PDF editable: the pages are decrypted in memory and saving puts the
+ * same protection back. Files whose author restricted changes stay locked until the
+ * owner's password is given (`unlockEditing`).
+ */
+async function openProtection(doc: PdfDoc): Promise<void> {
+  const proxy = doc.proxy.peek()
+  const meta = await proxy?.getMetadata().catch(() => null)
+  if (!proxy || !(meta?.info as { EncryptFilterName?: string | null } | undefined)?.EncryptFilterName) return
+  const [{ allowsEditing }, { checkOwnerPassword }] = await Promise.all([import('../core/protect'), import('../core/pdfPassword')])
+  const flags = await proxy.getPermissions().catch(() => null)
+  const password = doc.password ?? ''
+  const check = password ? await checkOwnerPassword(doc.bytes, password).catch(() => null) : null
+  doc.locked.value = 'restricted'
+  if (!allowsEditing(flags) && !check?.owner) return
+  // The owner's password opened it, so readers may be using another one.
+  const other = check?.owner && check.open !== password
+  await decryptInPlace(doc, { open: check?.open ?? password, owner: password, flags, openLost: !!other && check.open === undefined })
+}
+
+/** Swaps the encrypted bytes for plain ones; leaves the file locked when that can't be done faithfully. */
+async function decryptInPlace(doc: PdfDoc, protection: Protection): Promise<boolean> {
+  const file = doc.bytes
+  const pages = doc.pageCount.peek()
+  const password = doc.password
+  const firstText = async (): Promise<string> => {
+    const content = await (await doc.proxy.peek()!.getPage(1)).getTextContent()
+    return content.items.map((it) => ('str' in it ? it.str : '')).join('')
+  }
+  try {
+    const { decryptPdf } = await import('../core/protect')
+    const before = await firstText()
+    const plain = await decryptPdf(file, protection.owner)
+    doc.password = undefined
+    await doc.load(plain)
+    if (doc.pageCount.peek() !== pages || (await firstText()) !== before) throw new Error('decrypted pages differ')
+    doc.original = { file, plain }
+    // A file anyone can open and change has nothing to protect.
+    doc.protection.value = protection.owner ? protection : null
+    doc.locked.value = null
+    return true
+  } catch (e) {
+    console.warn('protected PDF stays read-only', e)
+    doc.password = password
+    if (doc.bytes !== file) await doc.load(file)
+    doc.locked.value = 'unsupported'
+    return false
+  }
+}
+
+/** Asks for the password that allows changes. Returns whether the PDF can now be edited. */
+export async function unlockEditing(doc: PdfDoc): Promise<boolean> {
+  if (!doc.locked.peek()) return true
+  const opened = doc.password ?? ''
+  let title = t('Unlock editing')
+  for (;;) {
+    const pw = await promptText(title, t('Password for changing “{file}”', { file: doc.name.peek() }), { password: true, ok: t('Unlock') })
+    if (pw === null) return false
+    if (pw) {
+      const { checkOwnerPassword } = await import('../core/pdfPassword')
+      const accepted = await openPdf(doc.bytes, pw).then(
+        async (p) => (await p.loadingTask.destroy(), true),
+        (e) => {
+          if (e instanceof PasswordRequired) return false
+          throw e
+        }
+      )
+      // Where the file doesn't say which password it was, a second one that works is the owner's.
+      const check = accepted ? ((await checkOwnerPassword(doc.bytes, pw).catch(() => null)) ?? { owner: pw !== opened }) : null
+      if (check?.owner) {
+        const flags = (await doc.proxy.peek()?.getPermissions().catch(() => null)) ?? null
+        const done = await withBusy(t('Unlocking…'), () => doc.exclusive(async () => (await doc.currentBytes(), decryptInPlace(doc, { open: opened, owner: pw, flags }))))
+        if (done) await importMarkup(doc)
+        else await alertDialog(t('Couldn’t unlock this PDF'), t('Glance can’t change PDFs with this kind of protection.'))
+        return done
+      }
+    }
+    title = t('Incorrect password')
+  }
+}
+
+/** File → Remove Password: the next save writes the file without protection. */
+export async function removePassword(doc = activeDoc.value): Promise<void> {
+  if (doc?.kind !== 'pdf') return
+  if (doc.locked.peek() && !(await unlockEditing(doc))) return
+  if (!doc.protection.peek()) return
+  const ok = await showDialog<boolean>({
+    title: t('Remove the password?'),
+    body: t('Anyone who has “{file}” will be able to open and change it. This happens when the file is saved.', { file: doc.name.peek() }),
+    buttons: [
+      { label: t('Cancel'), value: false },
+      { label: t('Remove password'), value: true, primary: true }
+    ]
+  })
+  if (!ok) return
+  batch(() => {
+    doc.protection.value = null
+    doc.original = null
+    doc.historyVersion.value++
+    doc.dirty.value = true
+  })
+  if (doc.path.peek()) await save(doc)
 }
 
 /** Makes markup Glance saved earlier editable again (only loads pdf-lib when present). */
 async function importMarkup(doc: PdfDoc): Promise<void> {
   const proxy = doc.proxy.peek()
   // Pulling markup out rewrites the file, which would break its signatures.
-  if (!proxy || doc.encrypted || mayHaveSignatures(doc.bytes)) return
+  if (!proxy || doc.locked.peek() || mayHaveSignatures(doc.signedBytes)) return
   const meta = await proxy.getMetadata().catch(() => null)
   // PDF.js returns custom Info entries as a Map (older versions: a plain object).
   const custom = (meta?.info as { Custom?: Map<string, unknown> | Record<string, unknown> } | undefined)?.Custom
@@ -86,6 +192,7 @@ async function importMarkup(doc: PdfDoc): Promise<void> {
   const { extractMarkup } = await annotations()
   const { bytes, markup } = await extractMarkup(doc.bytes)
   await doc.load(bytes)
+  doc.original = null
   doc.markup.value = markup
 }
 
@@ -93,15 +200,30 @@ async function importMarkup(doc: PdfDoc): Promise<void> {
 export async function serialize(doc: PdfDoc): Promise<Uint8Array> {
   return doc.exclusive(async () => {
     const bytes = await doc.currentBytes()
+    if (doc.locked.peek()) return bytes
     const markup = doc.markup.peek()
     // writeMarkup rewrites the whole file anyway; otherwise compact once appended
     // updates (other apps, form filling) pass a quarter of the file (ADR 0007).
     if (markup.length) return (await annotations()).writeMarkup(bytes, markup, { loadFont: platform.fontBytes })
     // Compacting drops the revisions certificate signatures cover, which breaks them.
-    if (doc.password || mayHaveSignatures(bytes)) return bytes
+    if (mayHaveSignatures(doc.signedBytes)) return bytes
     const c = await cleanup()
     return c.appendedShare(bytes) > c.COMPACT_THRESHOLD ? c.compact(bytes) : bytes
   })
+}
+
+/** What goes into the user's file: `serialize`, with the protection it had put back on. */
+export async function fileBytes(doc: PdfDoc): Promise<Uint8Array> {
+  const bytes = await serialize(doc)
+  const protection = doc.protection.peek()
+  if (!protection) return bytes
+  if (doc.original?.plain === bytes) return doc.original.file
+  return (await import('../core/protect')).protectAgain(bytes, protection)
+}
+
+/** Opens what `serialize` returned: a locked file's bytes still need its password. */
+export async function openSerialized(doc: PdfDoc): Promise<Awaited<ReturnType<typeof openPdf>>> {
+  return openPdf(await serialize(doc), doc.password)
 }
 
 async function openOne(path: string): Promise<Doc | null> {
@@ -144,6 +266,7 @@ async function openFresh(path: string): Promise<Doc | null> {
     case 'pdf': {
       const doc = new PdfDoc(probe.name, probe.path)
       if (!(await loadPdfDoc(doc, await platform.readFile(path)))) return null
+      await openProtection(doc)
       await importMarkup(doc)
       addDoc(doc)
       return doc
@@ -277,17 +400,45 @@ export async function save(doc: Doc | null = activeDoc.value, opts: { auto?: boo
   if (disk === 'cancel') return
   if (disk === 'copy') return saveAs(doc)
   await versions.beforeOverwrite(doc, path)
+  let version = doc.historyVersion.peek()
   const run = async () => {
-    const bytes = await serialize(doc)
+    version = doc.historyVersion.peek()
+    const bytes = await fileBytes(doc)
     await platform.writeFile(path, bytes)
     return bytes
   }
-  const bytes = opts.auto ? await run() : await withBusy(t('Saving…'), run)
-  doc.dirty.value = false
+  let bytes: Uint8Array
+  try {
+    bytes = opts.auto ? await run() : await withBusy(t('Saving…'), run)
+  } catch (e) {
+    if (opts.auto) throw e
+    if (await saveFailed(doc, e)) await saveAs(doc)
+    return
+  }
+  // Something changed while the file was being written: that still needs saving.
+  doc.dirty.value = doc.historyVersion.peek() !== version || doc.formsEdited
   await versions.rememberStamp(doc)
   await versions.afterWrite(path, opts.auto ? msg('Autosaved') : msg('Saved'), bytes)
-  if (!opts.auto) toast(t('Saved'))
+  const protection = doc.protection.peek()
+  if (protection?.openLost) {
+    doc.protection.value = { ...protection, openLost: false }
+    toast(t('Saved. The file now opens with the password you entered; its other password no longer works.'))
+  } else if (!opts.auto) toast(t('Saved'))
   await offerToDeleteRedactedVersions(doc, path)
+}
+
+/** Says why a save didn't work. Returns true to save a copy somewhere else instead. */
+export async function saveFailed(doc: Doc, e: unknown): Promise<boolean> {
+  console.error(e)
+  const choice = await showDialog<'copy' | 'close'>({
+    title: t('“{file}” wasn’t saved', { file: doc.name.peek() }),
+    body: `${explainFileError(e, platform.isWindows)} ${t('Your changes are still open in Glance.')}`,
+    buttons: [
+      { label: t('Close'), value: 'close' },
+      { label: t('Save a copy…'), value: 'copy', primary: true }
+    ]
+  })
+  return choice === 'copy'
 }
 
 /**
@@ -322,11 +473,17 @@ export async function saveAs(doc: Doc | null = activeDoc.value): Promise<void> {
   if (!(await resolvePendingRedactions(doc))) return
   // Replacing another file: keep what was there as a version.
   await versions.afterWrite(target, msg('Before replacing')).catch(() => undefined)
-  const bytes = await withBusy(t('Saving…'), async () => {
-    const b = await serialize(doc)
-    await platform.writeFile(target, b)
-    return b
-  })
+  let bytes: Uint8Array
+  try {
+    bytes = await withBusy(t('Saving…'), async () => {
+      const b = await fileBytes(doc)
+      await platform.writeFile(target, b)
+      return b
+    })
+  } catch (e) {
+    if (await saveFailed(doc, e)) await saveAs(doc)
+    return
+  }
   const old = doc.path.value
   doc.path.value = target
   doc.name.value = platform.baseName(target)
@@ -360,7 +517,7 @@ async function confirmDiscard(doc: Doc): Promise<boolean> {
     try {
       await save(doc)
     } catch (e) {
-      await alertDialog(t('Couldn’t save'), String(e))
+      await alertDialog(t('Couldn’t save'), explainFileError(e, platform.isWindows))
       return false
     }
     return !doc.dirty.peek()
@@ -370,12 +527,14 @@ async function confirmDiscard(doc: Doc): Promise<boolean> {
 
 export async function closeDoc(doc: Doc | null = activeDoc.value): Promise<void> {
   if (!doc) return
+  if (doc.kind === 'pdf' || doc.kind === 'image') await doc.settled()
   await flushAutosave(doc)
   if (await confirmDiscard(doc)) removeDoc(doc.id)
 }
 
 /** Before the window closes: every edited document is saved or discarded first. */
 export async function confirmCloseWindow(): Promise<boolean> {
+  await Promise.all(docs.peek().map((d) => (d.kind === 'pdf' || d.kind === 'image' ? d.settled() : undefined)))
   await flushAutosave()
   for (const doc of docs.peek().filter((d) => d.dirty.peek())) {
     if (!(await confirmDiscard(doc))) return false
@@ -589,6 +748,33 @@ export async function exportSelectedPages(doc = activeDoc.value, opts: { protect
   )
 }
 
+/**
+ * An export that writes several files: only the first name was confirmed in the save
+ * dialog, so ask before the others replace anything. Returns the paths to write, or null.
+ */
+async function siblingFiles(first: string, names: string[]): Promise<string[] | null> {
+  const dir = platform.dirName(first)
+  const sep = dir.includes('\\') ? '\\' : '/'
+  const paths = names.map((name) => (dir ? `${dir}${sep}${name}` : name))
+  const taken = await Promise.all(paths.map(async (p) => (await platform.fileStamp(p).catch(() => null)) !== null))
+  const count = taken.filter(Boolean).length
+  if (!count) return [first, ...paths]
+  const choice = await showDialog<'both' | 'replace' | 'cancel'>({
+    title: t('{count, plural, one {Replace # file?} other {Replace # files?}}', { count }),
+    body: t('This folder already has {count, plural, one {“{file}”} other {# files with the same names, such as “{file}”}}.', { count, file: names[taken.indexOf(true)] }),
+    buttons: [
+      { label: t('Cancel'), value: 'cancel' },
+      { label: t('Replace'), value: 'replace' },
+      { label: t('Keep both'), value: 'both', primary: true }
+    ]
+  })
+  if (choice === 'replace') return [first, ...paths]
+  if (choice !== 'both') return null
+  const out = [first]
+  for (const [i, path] of paths.entries()) out.push(taken[i] ? await platform.uniquePath(dir, names[i]) : path)
+  return out
+}
+
 export type PageImageFormat = 'png' | 'jpg' | 'tiff'
 
 /**
@@ -607,10 +793,10 @@ export async function exportPagesAsImages(
   if (!first) return
   // The chosen name sets the pattern for the other pages.
   base = platform.baseName(first).replace(/\.[^.]+$/, '').replace(/ \(page \d+\)$/, '')
-  const dir = platform.dirName(first)
-  const sep = dir.includes('\\') ? '\\' : '/'
+  const targets = await siblingFiles(first, pages.slice(1).map(name))
+  if (!targets) return
   await withBusy(t('Exporting…'), async () => {
-    const proxy = await openPdf(await serialize(doc))
+    const proxy = await openSerialized(doc)
     try {
       for (const [k, p] of pages.entries()) {
         const page = await proxy.getPage(p + 1)
@@ -623,8 +809,7 @@ export async function exportPagesAsImages(
         canvas.height = Math.ceil(vp.height)
         await page.render({ canvas, viewport: vp, annotationMode: 1 /* ENABLE: annotations and form values */, background: 'white' }).promise
         const img = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height)
-        const target = k === 0 ? first : dir ? `${dir}${sep}${name(p)}` : name(p)
-        await platform.saveImage(target, opts.format, canvas.width, canvas.height, img.data, opts.quality)
+        await platform.saveImage(targets[k], opts.format, canvas.width, canvas.height, img.data, opts.quality)
         canvas.width = canvas.height = 0
       }
     } finally {
@@ -683,15 +868,12 @@ export async function splitDocument(doc = activeDoc.value): Promise<void> {
   const first = await platform.saveDialog(`${base} (part 1).pdf`, [{ name: msg('PDF document'), extensions: ['pdf'] }])
   if (!first) return
   // The chosen name is the pattern: "Report (part 1).pdf" → "Report (part 2).pdf", …
-  const dir = platform.dirName(first)
   const stem = platform.baseName(first).replace(/\.pdf$/i, '').replace(/\s*\(part 1\)$|[-_ ]?1$/i, '')
-  const sep = dir.includes('\\') ? '\\' : '/'
+  const targets = await siblingFiles(first, groups.slice(1).map((_, k) => `${stem} (part ${k + 2}).pdf`))
+  if (!targets) return
   await withBusy(t('Splitting…'), async () => {
     const parts = await ops.splitPdf(await serialize(doc), groups)
-    for (let k = 0; k < parts.length; k++) {
-      const name = k === 0 ? platform.baseName(first) : `${stem} (part ${k + 1}).pdf`
-      await platform.writeFile(dir ? `${dir}${sep}${name}` : name, parts[k])
-    }
+    for (const [k, part] of parts.entries()) await platform.writeFile(targets[k], part)
   })
   toast(t('{count, plural, one {Split into # file} other {Split into # files}}', { count: groups.length }))
 }

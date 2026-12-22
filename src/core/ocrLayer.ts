@@ -4,7 +4,6 @@
  * selected and copied in Glance and in any other PDF viewer.
  */
 import {
-  PDFDocument,
   PDFNumber,
   PDFOperator,
   PDFOperatorNames,
@@ -21,6 +20,7 @@ import {
   type PDFFont
 } from '@cantoo/pdf-lib'
 import type { FontSource } from './annotations'
+import { loadForEditing } from './pdfLoad'
 
 type Pt = [number, number]
 
@@ -59,7 +59,7 @@ function encodable(font: PDFFont, text: string): string {
  * (e.g. Arial from the system) any script is kept; otherwise Helvetica is used.
  */
 export async function addTextLayer(bytes: Uint8Array, pages: OcrPageWords[], opts: { loadFont?: FontSource; family?: string } = {}): Promise<Uint8Array> {
-  const doc = await PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false })
+  const doc = await loadForEditing(bytes)
   let font: PDFFont | null = null
   let unicode = false
   if (opts.loadFont && opts.family) {

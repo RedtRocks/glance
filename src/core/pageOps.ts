@@ -4,9 +4,10 @@
  */
 import { PDFDocument, PDFName, PDFNumber, degrees, type PDFPage } from '@cantoo/pdf-lib'
 import { t } from '../i18n'
+import { loadForEditing } from './pdfLoad'
 
 async function load(bytes: Uint8Array): Promise<PDFDocument> {
-  return PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false })
+  return loadForEditing(bytes)
 }
 
 async function save(doc: PDFDocument): Promise<Uint8Array> {

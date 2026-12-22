@@ -6,6 +6,7 @@
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRef } from '@cantoo/pdf-lib'
 import { collectGarbage } from './gc'
 import type { Rect, Redaction } from './markup'
+import { loadForEditing } from './pdfLoad'
 
 export interface Raster {
   bytes: Uint8Array
@@ -50,7 +51,7 @@ export async function applyRedactions(
   rasterize: Rasterize,
   options: { objectStreams?: boolean } = {}
 ): Promise<Uint8Array> {
-  const doc = await PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false })
+  const doc = await loadForEditing(bytes)
   const byPage = new Map<number, Rect[]>()
   for (const r of redactions) byPage.set(r.page, [...(byPage.get(r.page) ?? []), r.rect])
   if (!byPage.size) return bytes

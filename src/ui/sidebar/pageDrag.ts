@@ -8,7 +8,7 @@
  */
 import { activeId, docs, PdfDoc } from '../../state/documents'
 import { deletePages, dragOutPages, duplicatePages, exportSelectedPages, movePages, rotatePages, sendPagesTo, splitDocument, transferPages } from '../../state/actions'
-import { contextMenu, toast } from '../../state/ui'
+import { report, contextMenu, toast } from '../../state/ui'
 import { dropTabId, pageDrag } from '../dragState'
 import { t } from '../../i18n'
 
@@ -123,17 +123,17 @@ export function beginPageDrag(e: PointerEvent, doc: PdfDoc, pages: number[], ico
     if (tabId) {
       const dst = docs.peek().find((d) => d.id === tabId)
       if (dst instanceof PdfDoc) {
-        void transferPages(doc, pages, dst, dst.pageCount.peek(), move).then(() => (activeId.value = dst.id))
+        report(transferPages(doc, pages, dst, dst.pageCount.peek(), move).then(() => (activeId.value = dst.id)))
       } else {
         toast(t('Pages can only be dropped onto PDF documents.'))
       }
       return
     }
     if (state.targetDocId === doc.id && state.insertAt !== null) {
-      void movePages(doc, pages, state.insertAt)
+      report(movePages(doc, pages, state.insertAt))
     } else if (state.targetDocId && state.insertAt !== null) {
       const dst = docs.peek().find((d) => d.id === state.targetDocId)
-      if (dst instanceof PdfDoc) void transferPages(doc, pages, dst, state.insertAt, move)
+      if (dst instanceof PdfDoc) report(transferPages(doc, pages, dst, state.insertAt, move))
     }
   }
 

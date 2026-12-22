@@ -3,7 +3,7 @@ import type { Doc } from '../../state/documents'
 import { removeDoc } from '../../state/documents'
 import { openFiles } from '../../state/actions'
 import { afterWrite, versionsOpen } from '../../state/versions'
-import { toast } from '../../state/ui'
+import { report, toast } from '../../state/ui'
 import { openPdf } from '../../pdf/engine'
 import * as platform from '../../platform'
 import { Modal } from './Dialog'
@@ -26,7 +26,7 @@ function day(time: number, inSentence = false): string {
 }
 
 /** First page (PDF) or the image itself, from a version's bytes. */
-function Preview({ data, isPdf }: { data: Uint8Array | null; isPdf: boolean }) {
+function Preview({ data, isPdf, password }: { data: Uint8Array | null; isPdf: boolean; password?: string }) {
   const [url, setUrl] = useState<string | null>(null)
   useEffect(() => {
     let alive = true
@@ -35,7 +35,7 @@ function Preview({ data, isPdf }: { data: Uint8Array | null; isPdf: boolean }) {
     if (!data) return
     void (async () => {
       if (isPdf) {
-        const proxy = await openPdf(data.slice())
+        const proxy = await openPdf(data.slice(), password)
         try {
           const page = await proxy.getPage(1)
           const base = page.getViewport({ scale: 1 })
@@ -118,6 +118,8 @@ export function VersionsDialog({ doc }: { doc: Doc }) {
     toast(t('Version restored'))
   }
   const remove = async (ids?: string[]): Promise<void> => {
+    // One version can go without asking; all of them can't come back.
+    if (!ids && !(await platform.confirmDialog(t('Delete every saved version of “{file}”? This can’t be undone. The file itself stays as it is.', { file: doc.name.peek() }), t('Delete all versions'), t('Delete all')))) return
     const n = await platform.historyDelete(path, ids)
     toast(t('{count, plural, one {Deleted # version} other {Deleted # versions}}', { count: n }))
     setTick((k) => k + 1)
@@ -131,14 +133,14 @@ export function VersionsDialog({ doc }: { doc: Doc }) {
       onClose={close}
       footer={
         <>
-          <button class="btn" disabled={!list?.length} onClick={() => void remove()}>
+          <button class="btn" disabled={!list?.length} onClick={() => report(remove())}>
             {t('Delete all versions')}
           </button>
           <span class="tb-spacer" />
-          <button class="btn" disabled={!data} onClick={() => void openCopy()}>
+          <button class="btn" disabled={!data} onClick={() => report(openCopy())}>
             {t('Open as copy')}
           </button>
-          <button class="btn primary" disabled={!data} onClick={() => void restore()}>
+          <button class="btn primary" disabled={!data} onClick={() => report(restore())}>
             {t('Restore')}
           </button>
         </>
@@ -165,9 +167,9 @@ export function VersionsDialog({ doc }: { doc: Doc }) {
           })}
         </ul>
         <div class="version-side">
-          <Preview data={data} isPdf={isPdf} />
+          <Preview data={data} isPdf={isPdf} password={doc.kind === 'pdf' ? (doc.password ?? doc.protection.peek()?.owner) : undefined} />
           {current && (
-            <button class="btn" onClick={() => void remove([current.id])}>
+            <button class="btn" onClick={() => report(remove([current.id]))}>
               {t('Delete this version')}
             </button>
           )}

@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks'
 import type { PdfDoc } from '../../state/documents'
 import { REDUCE_PRESETS } from '../../core/reduce'
-import { reduceOpen, toast, withBusy } from '../../state/ui'
+import { report, reduceOpen, toast, withBusy } from '../../state/ui'
 import { Modal } from './Dialog'
 import { intlLocale, msg, t } from '../../i18n'
 
@@ -47,7 +47,7 @@ export function ReduceDialog({ doc }: { doc: PdfDoc }) {
           <button class="btn" onClick={close}>
             {t('Cancel')}
           </button>
-          <button class="btn primary" onClick={() => void run()}>
+          <button class="btn primary" onClick={() => report(run())}>
             {t('Reduce')}
           </button>
         </>

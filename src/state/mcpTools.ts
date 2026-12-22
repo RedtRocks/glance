@@ -27,7 +27,7 @@ import type { ImageInput } from '../core/pageOps'
 import * as engine from '../image/engine'
 import * as platform from '../platform'
 import { openPdf, PasswordRequired } from '../pdf/engine'
-import { imageForPdf, makeRasterizer, openFiles, serialize } from './actions'
+import { imageForPdf, makeRasterizer, openFiles, openSerialized } from './actions'
 import { activeDoc, activeId, docs, findByPath, ImageDoc, PdfDoc, type Doc } from './documents'
 import { pageOps, redact } from './pdfModules'
 import { editHandlers } from './aiEdit'
@@ -596,7 +596,7 @@ const listOpen: ToolHandler = async () => json({ tabs: docs.value.map(describeTa
 /** Renders page `index` of an open tab as the user sees it (unsaved edits included), with its text for PDFs. */
 export async function renderTab(d: Doc, index: number, max: number): Promise<{ canvas: Canvas; text: string; pages: number; png: boolean }> {
   if (d instanceof PdfDoc) {
-    const proxy = await openPdf(await serialize(d), d.password)
+    const proxy = await openSerialized(d)
     try {
       const { canvas: c } = await renderPdfPage(proxy, index, { maxSide: max })
       return { canvas: c, text: itemsText(await pageItems(proxy, index)), pages: proxy.numPages, png: true }
@@ -639,6 +639,7 @@ const goToPage: ToolHandler = async ({ tab, page }) => {
 const markRedactions: ToolHandler = async (args) => {
   const d = findTab(args.tab)
   if (!(d instanceof PdfDoc)) throw new ToolError('only PDFs can be marked in the window; for images use glance_redact')
+  if (d.locked.peek()) throw new ToolError(`${d.name.peek()} is locked against changes. The user can choose File > Unlock Editing and enter its password.`)
   const proxy = d.proxy.peek()
   if (!proxy) throw new ToolError(`${d.name.peek()} is still loading`)
   const { found, unsearched } = await findInPdf(proxy, parsePages(args.pages as string | undefined, d.pageCount.peek()), searchRegexes(args as SearchArgs))

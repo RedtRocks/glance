@@ -9,7 +9,7 @@ export function useSignatures(doc: PdfDoc): CheckedSignature[] | null {
   const revision = doc.revision.value
   useEffect(() => {
     let alive = true
-    void checkSignatures(doc.bytes).then((l) => alive && setList(l))
+    void checkSignatures(doc.signedBytes).then((l) => alive && setList(l))
     return () => {
       alive = false
     }

@@ -16,6 +16,7 @@ import { activeDoc, activeId, docs, type Doc, type ViewMode } from './documents'
 import { settings, updateSettings } from './settings'
 import { feedbackOpen, cleanupOpen, collageOpen, reduceOpen, scanOpen, stampOpen, customizeOpen, findOpen, inspectorOpen, aiOpen, signaturesOpen, promptText, redactTextOpen, toast, settingsOpen, sidebarVisible, slideshow } from './ui'
 import { parsePageInput } from '../core/pageControls'
+import { explainFileError } from '../core/fileErrors'
 import { printDoc } from './print'
 import { applyRedactions } from './actions'
 import { markupBar, restyle, selectedId, setTool, SHAPE_TOOLS, signatureDialog, style, tool, WIDTHS, type Tool } from './markupState'
@@ -137,6 +138,15 @@ export const COMMANDS: Command[] = [
   { id: 'file.exportPages', label: msg('Export Selected Pages…'), run: () => actions.exportSelectedPages(), enabled: isPdf },
   { id: 'file.versions', label: msg('Browse Versions…'), run: () => void (versionsOpen.value = true), enabled: () => !!activeDoc.value?.path.value },
   { id: 'file.reduce', label: msg('Reduce File Size…'), run: () => void (reduceOpen.value = true), enabled: isPdf },
+  {
+    id: 'file.unlock',
+    label: msg('Unlock Editing…'),
+    run: async () => {
+      const d = pdf()
+      if (d) await actions.unlockEditing(d)
+    }
+  },
+  { id: 'file.removePassword', label: msg('Remove Password…'), run: () => actions.removePassword() },
   { id: 'file.cleanup', label: msg('Clean Up PDF…'), run: () => void (cleanupOpen.value = true), enabled: isPdf },
   { id: 'file.collage', label: msg('Create Collage…'), run: () => void (collageOpen.value = true) },
   { id: 'file.batch', label: msg('Batch Edit Images…'), run: () => void (batchOpen.value = true) },
@@ -362,6 +372,8 @@ const VISIBILITY: [(() => boolean), string[]][] = [
     'edit.invertSelection', 'tools.crop', 'tools.instantAlpha', 'tools.marquee', 'tools.lasso', 'tools.removeBackground', 'tools.copySubject', 'tools.adjustColor',
     'tools.adjustSize', 'tools.straighten', 'tools.flipHorizontal', 'tools.flipVertical'
   ]],
+  [() => pdf()?.locked.value === 'restricted', ['file.unlock']],
+  [() => !!pdf()?.protection.value || pdf()?.locked.value === 'restricted', ['file.removePassword']],
   [() => docs.value.length > 1, ['go.nextTab', 'go.previousTab']]
 ]
 for (const [rule, ids] of VISIBILITY) {
@@ -370,6 +382,21 @@ for (const [rule, ids] of VISIBILITY) {
     if (!cmd) throw new Error(`visibility rule for unknown command ${id}`)
     cmd.visible = rule
   }
+}
+
+// Off while a PDF is locked against changes (see PdfDoc.locked). Reading, searching,
+// printing and exporting pages as pictures stay available.
+const CHANGES_FILE = [
+  'file.exportPages', 'file.split', 'file.reduce', 'file.cleanup', 'edit.insertBlank', 'edit.insertFile', 'edit.stamps', 'edit.duplicatePages',
+  'edit.delete', 'edit.deletePages', 'tools.markup', 'tools.brush', 'tools.shapes', 'tools.rectangle', 'tools.oval', 'tools.thinner', 'tools.thicker',
+  'tools.highlight', 'tools.text', 'tools.note', 'tools.certSign', 'tools.signature', 'tools.ocr', 'tools.redactText', 'tools.redact',
+  'tools.applyRedactions', 'tools.rotateLeft', 'tools.rotateRight'
+]
+for (const id of CHANGES_FILE) {
+  const cmd = COMMANDS.find((c) => c.id === id)
+  if (!cmd) throw new Error(`lock rule for unknown command ${id}`)
+  const enabled = cmd.enabled
+  cmd.enabled = () => !pdf()?.locked.value && (enabled?.() ?? true)
 }
 
 // Desktop features need the Rust backend; shell integrations also need Windows.
@@ -407,10 +434,19 @@ export function isEnabled(id: string): boolean {
   return !!cmd && (cmd.enabled?.() ?? true)
 }
 
+/**
+ * Runs a command if it belongs to the open file and is available right now. Whatever
+ * goes wrong is shown: callers don't wait for the result.
+ */
 export async function runCommand(id: string): Promise<void> {
   const cmd = commandById.get(id)
-  if (!cmd || (cmd.enabled && !cmd.enabled())) return
-  await cmd.run()
+  if (!cmd || !isVisible(id) || !isEnabled(id)) return
+  try {
+    await cmd.run()
+  } catch (e) {
+    console.error(e)
+    toast(t('{action} didn’t work: {error}', { action: t(cmd.label).replace(/…$/, ''), error: explainFileError(e, platform.isWindows) }), 'error')
+  }
 }
 
 /**

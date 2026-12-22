@@ -5,6 +5,7 @@
  */
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRef, type PDFObject } from '@cantoo/pdf-lib'
 import { collectGarbage } from './gc'
+import { loadForEditing } from './pdfLoad'
 
 export interface CleanupOptions {
   /** Comments and markup from other apps (not links or form fields). */
@@ -53,7 +54,7 @@ function countNameTree(doc: PDFDocument, root: PDFDict | undefined): number {
 }
 
 export async function cleanUp(bytes: Uint8Array, o: CleanupOptions): Promise<{ bytes: Uint8Array; report: CleanupReport }> {
-  const doc = await PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false })
+  const doc = await loadForEditing(bytes)
   const report: CleanupReport = { annotations: 0, links: 0, metadata: false, attachments: 0, scripts: 0, before: bytes.length, after: 0 }
   const catalog = doc.catalog
   const names = dictOf(doc, catalog.get(N('Names')))
@@ -152,7 +153,7 @@ export function appendedShare(bytes: Uint8Array): number {
 export const COMPACT_THRESHOLD = 0.25
 
 export async function compact(bytes: Uint8Array): Promise<Uint8Array> {
-  const doc = await PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false })
+  const doc = await loadForEditing(bytes)
   collectGarbage(doc)
   return doc.save({ useObjectStreams: true, updateFieldAppearances: false })
 }
