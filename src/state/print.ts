@@ -3,10 +3,10 @@
  * handed to WebView2's print dialog (which offers every installed printer and
  * "Microsoft Print to PDF").
  */
-import { ImageDoc, type Doc } from './documents'
+import { ImageDoc, PreviewDoc, type Doc } from './documents'
 import * as engine from '../image/engine'
 import { imageUrlAsync } from '../platform'
-import { withBusy } from './ui'
+import { toast, withBusy } from './ui'
 import { openSerialized } from './actions'
 import { t } from '../i18n'
 
@@ -34,12 +34,23 @@ async function pdfPages(doc: Extract<Doc, { kind: 'pdf' }>, root: HTMLElement): 
 
 export async function printDoc(doc: Doc | null): Promise<void> {
   if (!doc || doc.kind === 'notice') return
+  // Videos, 3D models and fonts have nothing to put on paper.
+  if (doc.kind === 'model' || (doc instanceof PreviewDoc && !doc.print)) return toast(t('This kind of file can’t be printed.'))
   const root = document.getElementById('print-root') ?? Object.assign(document.createElement('div'), { id: 'print-root' })
   document.body.appendChild(root)
   root.replaceChildren()
   await withBusy(t('Preparing to print…'), async () => {
     if (doc.kind === 'pdf') {
       await pdfPages(doc, root)
+    } else if (doc instanceof PreviewDoc) {
+      root.className = `print-preview print-${doc.flavor}`
+      const pages = await doc.print!()
+      const slide = pages.querySelector<HTMLElement>('.print-slide')
+      const style = document.createElement('style')
+      // Slides fill sheets of their own shape; Word pages bring their own side margins.
+      style.textContent = `@page { ${slide ? `size: ${slide.style.width} ${slide.style.height}; margin: 0` : doc.flavor === 'word' ? 'margin: 20mm 0' : 'margin: 15mm'} }`
+      root.append(style, pages)
+      await Promise.all([...root.querySelectorAll('img')].map((img) => img.decode().catch(() => undefined)))
     } else if (doc instanceof ImageDoc && doc.editable && (doc.raster.peek() || doc.markup.peek().length || doc.redactions.peek().length)) {
       // Print what would be saved: edits, markup and redactions burned in.
       const png = await engine.encodePng(await engine.flatten(doc))
@@ -58,7 +69,12 @@ export async function printDoc(doc: Doc | null): Promise<void> {
       }
     }
   })
+  // Paper is white: print the light colours even from a dark window.
+  const theme = document.documentElement.dataset.theme
+  document.documentElement.dataset.theme = 'light'
   window.print()
+  if (theme) document.documentElement.dataset.theme = theme
+  root.className = ''
   for (const img of root.querySelectorAll('img')) if (img.src.startsWith('blob:')) URL.revokeObjectURL(img.src)
   root.replaceChildren()
 }

@@ -88,6 +88,8 @@ export const opening = signal<{ name: string; index: number; total: number } | n
 
 export const findQuery = signal('')
 export const findOpen = signal(false)
+/** Bumped to put the cursor in the search box, also when it is open already. */
+export const findFocus = signal(0)
 export const settingsOpen = signal(false)
 export const customizeOpen = signal(false)
 export const menuOpen = signal<string | null>(null)

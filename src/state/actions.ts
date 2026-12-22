@@ -27,7 +27,7 @@ import * as versions from './versions'
 import { flushAutosave } from './autosave'
 import { msg, t } from '../i18n'
 import { mayHaveSignatures } from '../core/signatureStatus'
-import { PREVIEWS } from '../core/previews'
+import { PREVIEWS, previewFlavor } from '../core/previews'
 import type { Protection } from '../core/protect'
 import { linuxInstallCommand } from '../core/packages'
 import { explainFileError } from '../core/fileErrors'
@@ -38,22 +38,27 @@ async function ghostscriptInstallCommand(): Promise<string> {
   return linuxInstallCommand('ghostscript', osRelease)
 }
 
+export const IMAGE_EXTS = [
+  'jpg', 'jpeg', 'jfif', 'png', 'apng', 'gif', 'webp', 'bmp', 'dib', 'ico', 'svg', 'avif',
+  'tif', 'tiff', 'heic', 'heif', 'hif', 'jp2', 'j2k', 'jpf', 'jpx', 'jxl', 'jxr', 'wdp', 'hdp',
+  'exr', 'hdr', 'tga', 'dds', 'qoi', 'ppm', 'pgm', 'pbm', 'pam', 'pnm', 'icns', 'psd', 'psb',
+  'cr2', 'cr3', 'crw', 'nef', 'nrw', 'arw', 'srf', 'sr2', 'raf', 'orf', 'rw2', 'raw', 'dng', 'pef',
+  'srw', 'x3f', 'erf', 'mef', 'mos', 'mrw', 'kdc', 'dcr', '3fr', 'fff', 'iiq', 'rwl', 'gpr'
+]
+const MODEL_EXTS = ['glb', 'gltf', 'obj', 'stl', 'ply', 'fbx', 'usdz', 'usda', 'usdc', 'dae', '3mf', '3ds']
+
 export const OPEN_FILTERS: platform.FileFilter[] = [
-  {
-    name: msg('All supported files'),
-    extensions: [
-      'pdf', 'ai', 'ps', 'eps', 'epsf', 'xps', 'oxps', 'cbz',
-      'jpg', 'jpeg', 'jfif', 'png', 'apng', 'gif', 'webp', 'bmp', 'dib', 'ico', 'svg', 'avif',
-      'tif', 'tiff', 'heic', 'heif', 'hif', 'jp2', 'j2k', 'jpf', 'jpx', 'jxl', 'jxr', 'wdp', 'hdp',
-      'exr', 'hdr', 'tga', 'dds', 'qoi', 'ppm', 'pgm', 'pbm', 'pam', 'pnm', 'icns', 'psd', 'psb',
-      'cr2', 'cr3', 'crw', 'nef', 'nrw', 'arw', 'srf', 'sr2', 'raf', 'orf', 'rw2', 'raw', 'dng', 'pef',
-      'srw', 'x3f', 'erf', 'mef', 'mos', 'mrw', 'kdc', 'dcr', '3fr', 'fff', 'iiq', 'rwl', 'gpr',
-      'glb', 'gltf', 'obj', 'stl', 'ply', 'fbx', 'usdz', 'usda', 'usdc', 'dae', '3mf', '3ds',
-      ...PREVIEWS
-    ]
-  },
+  { name: msg('All supported files'), extensions: ['pdf', 'ai', 'ps', 'eps', 'epsf', 'xps', 'oxps', 'cbz', ...IMAGE_EXTS, ...MODEL_EXTS, ...PREVIEWS] },
   { name: msg('PDF documents'), extensions: ['pdf', 'ai'] },
-  { name: msg('Word, PowerPoint and Excel files'), extensions: PREVIEWS },
+  { name: msg('Images'), extensions: IMAGE_EXTS },
+  { name: msg('Word, PowerPoint and Excel files'), extensions: PREVIEWS.filter((e) => ['word', 'slides', 'sheets'].includes(previewFlavor(e) ?? '')) },
+  { name: msg('3D models'), extensions: MODEL_EXTS },
+  { name: msg('All files'), extensions: ['*'] }
+]
+
+/** What can become pages of a PDF. */
+const PAGE_FILTERS: platform.FileFilter[] = [
+  { name: msg('PDF documents and images'), extensions: ['pdf', 'ai', ...IMAGE_EXTS] },
   { name: msg('All files'), extensions: ['*'] }
 ]
 
@@ -346,19 +351,31 @@ async function openPostscript(probe: Probe): Promise<Doc | null> {
   }
 }
 
-export async function openFiles(paths: string[], opts: { quiet?: boolean } = {}): Promise<void> {
+let openQueue: Promise<void> = Promise.resolve()
+
+/** One batch after another: a file opened twice in a row must find its first tab, not make a second. */
+export function openFiles(paths: string[], opts: { quiet?: boolean } = {}): Promise<void> {
+  openQueue = openQueue.then(() => openBatch(paths, opts))
+  return openQueue
+}
+
+async function openBatch(paths: string[], opts: { quiet?: boolean }): Promise<void> {
+  let wait: ReturnType<typeof setTimeout> | undefined
   try {
     for (const [i, p] of paths.entries()) {
-      // Reading a big PDF in the browser takes a moment; say what's happening meanwhile.
-      if (platform.isWeb) opening.value = { name: platform.baseName(p), index: i + 1, total: paths.length }
+      // Reading a big file takes a moment; say what's happening meanwhile. On the desktop
+      // most files are there at once, and a flash of this would only distract.
+      clearTimeout(wait)
+      wait = setTimeout(() => (opening.value = { name: platform.baseName(p), index: i + 1, total: paths.length }), platform.isWeb ? 0 : 500)
       try {
         await openOne(p)
       } catch (e) {
         console.error(e)
-        if (!opts.quiet) toast(t('Couldn’t open {file}: {error}', { file: platform.baseName(p), error: String((e as Error).message ?? e) }), 'error')
+        if (!opts.quiet) toast(t('Couldn’t open {file}: {error}', { file: platform.baseName(p), error: explainFileError(e, platform.isWindows) }), 'error')
       }
     }
   } finally {
+    clearTimeout(wait)
     opening.value = null
   }
 }
@@ -681,7 +698,7 @@ export async function combineIntoPdf(paths: string[]): Promise<string | null> {
 
 export async function insertFromFileDialog(doc = activeDoc.value): Promise<void> {
   if (doc?.kind !== 'pdf') return
-  const paths = await platform.openDialog({ multiple: true, filters: OPEN_FILTERS })
+  const paths = await platform.openDialog({ multiple: true, filters: PAGE_FILTERS })
   if (paths.length) await insertFiles(doc, paths, Math.max(...selectedOrCurrent(doc)) + 1)
 }
 
@@ -890,7 +907,8 @@ export async function redo(doc = activeDoc.value): Promise<void> {
 }
 
 export async function showAbout(): Promise<void> {
-  await alertDialog(t('About Glance'), t('Glance 0.1.0: a free, open-source viewer for PDFs, images and 3D models. Apache-2.0.'))
+  const version = await platform.appVersion()
+  await alertDialog(version ? t('Glance {version}', { version }) : t('Glance'), t('A free, open-source reader for every kind of file, with an AI assistant built in. Apache-2.0 license.'))
 }
 
 export function allDocs(): Doc[] {

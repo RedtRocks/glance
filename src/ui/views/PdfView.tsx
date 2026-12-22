@@ -93,7 +93,7 @@ function PdfScroller({ doc }: { doc: PdfDoc }) {
   const shownRows = mode === 'single' ? rows.filter((r) => r.includes(current)) : rows
 
   // Keep the reader's place while zooming: remember the page and offset at the top.
-  const anchor = useRef<{ page: number; frac: number }>({ page: 0, frac: 0 })
+  // Kept on the document, so the place also survives switching tabs.
   const onScroll = (): void => {
     const el = scroller.current
     if (!el || mode === 'single') return
@@ -107,25 +107,35 @@ function PdfScroller({ doc }: { doc: PdfDoc }) {
       if (p.offsetTop <= probe) doc.current.value = Number(p.dataset.page)
     }
     // Measured from PAD above the page, where opening a file and page jumps put it.
-    if (top) anchor.current = { page: Number(top.dataset.page), frac: (el.scrollTop + PAD - top.offsetTop) / top.offsetHeight }
+    if (top) doc.place = { page: Number(top.dataset.page), frac: (el.scrollTop + PAD - top.offsetTop) / top.offsetHeight, left: el.scrollLeft }
   }
 
   useLayoutEffect(() => {
     const el = scroller.current
     if (!el || mode === 'single') return
-    const target = el.querySelector<HTMLElement>(`[data-page="${anchor.current.page}"]`)
-    if (target) el.scrollTop = target.offsetTop - PAD + anchor.current.frac * target.offsetHeight
-  }, [scale, mode])
+    const target = el.querySelector<HTMLElement>(`[data-page="${doc.place.page}"]`)
+    if (target) el.scrollTop = target.offsetTop - PAD + doc.place.frac * target.offsetHeight
+  }, [scale, mode, sizes])
+  // Sideways only when coming back to the tab: zooming centres by itself.
+  const ready = rows.length > 0 && viewport.w > 0
+  useLayoutEffect(() => {
+    if (ready && scroller.current) scroller.current.scrollLeft = doc.place.left
+  }, [ready])
+  // The arrow keys scroll from the start, without a click into the page first.
+  useEffect(() => {
+    if (document.activeElement === document.body) scroller.current?.focus({ preventScroll: true })
+  }, [])
 
   // Explicit navigation (page controls, sidebar, search, shortcuts).
   const jump = doc.jump.value
   useLayoutEffect(() => {
-    if (!jump) return
+    if (!jump || doc.jumped === jump.seq) return
     const el = scroller.current
     const target = el?.querySelector<HTMLElement>(`[data-page="${jump.page}"]`)
     if (el && target) {
       el.scrollTop = target.offsetTop - PAD
-      anchor.current = { page: jump.page, frac: 0 }
+      doc.place = { ...doc.place, page: jump.page, frac: 0 }
+      doc.jumped = jump.seq
     }
   }, [jump?.seq, rows.length])
 

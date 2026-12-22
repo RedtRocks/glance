@@ -14,10 +14,12 @@ import { makeDefault } from './defaultApp'
 import { versionsOpen } from './versions'
 import { activeDoc, activeId, docs, type Doc, type ViewMode } from './documents'
 import { settings, updateSettings } from './settings'
-import { feedbackOpen, cleanupOpen, collageOpen, reduceOpen, scanOpen, stampOpen, customizeOpen, findOpen, inspectorOpen, aiOpen, signaturesOpen, promptText, redactTextOpen, toast, settingsOpen, sidebarVisible, slideshow } from './ui'
+import { feedbackOpen, cleanupOpen, collageOpen, reduceOpen, scanOpen, stampOpen, customizeOpen, findFocus, findOpen, inspectorOpen, aiOpen, signaturesOpen, promptText, redactTextOpen, toast, settingsOpen, sidebarVisible, slideshow } from './ui'
 import { parsePageInput } from '../core/pageControls'
 import { explainFileError } from '../core/fileErrors'
+import { canFind, hitCount, stepHit } from './find'
 import { printDoc } from './print'
+import { stepImage } from './folder'
 import { applyRedactions } from './actions'
 import { markupBar, restyle, selectedId, setTool, SHAPE_TOOLS, signatureDialog, style, tool, WIDTHS, type Tool } from './markupState'
 import { bookmarksFor, setBookmarks } from './bookmarks'
@@ -155,6 +157,8 @@ export const COMMANDS: Command[] = [
   { id: 'image.setWallpaper', label: msg('Set as Desktop Background'), run: () => shell.setAsWallpaper('desktop'), enabled: anyImage },
   { id: 'image.setLockScreen', label: msg('Set as Lock Screen'), run: () => shell.setAsWallpaper('lock'), enabled: anyImage },
   { id: 'file.print', label: msg('Print…'), keys: ['Ctrl+P'], run: () => printDoc(activeDoc.value), enabled: hasDoc },
+  { id: 'file.showInFolder', label: platform.isWindows ? msg('Show in File Explorer') : msg('Show in Folder'), run: () => platform.revealInExplorer(activeDoc.value!.path.value!), enabled: () => !!activeDoc.value?.path.value },
+  { id: 'file.copyPath', label: msg('Copy File Path'), run: () => copyPath(activeDoc.value!), enabled: () => !!activeDoc.value?.path.value },
   { id: 'file.close', label: msg('Close Tab'), keys: ['Ctrl+W', 'Ctrl+F4'], run: () => actions.closeDoc(), enabled: hasDoc },
   {
     id: 'file.makeDefault',
@@ -167,7 +171,18 @@ export const COMMANDS: Command[] = [
   { id: 'edit.undo', label: msg('Undo'), keys: ['Ctrl+Z'], run: () => actions.undo(), enabled: () => !!(pdf() ?? image())?.history.canUndo },
   { id: 'edit.redo', label: msg('Redo'), keys: ['Ctrl+Y', 'Ctrl+Shift+Z'], run: () => actions.redo(), enabled: () => !!(pdf() ?? image())?.history.canRedo },
   { id: 'edit.selectAll', label: msg('Select All Pages'), keys: ['Ctrl+A'], run: () => actions.selectAllPages(), enabled: isPdf },
-  { id: 'edit.find', label: msg('Find…'), keys: ['Ctrl+F'], run: () => void (findOpen.value = true), enabled: isPdf },
+  {
+    id: 'edit.find',
+    label: msg('Find…'),
+    keys: ['Ctrl+F'],
+    run: () => {
+      findOpen.value = true
+      findFocus.value++
+    },
+    enabled: () => canFind(activeDoc.value)
+  },
+  { id: 'edit.findNext', label: msg('Find Next'), keys: ['F3', 'Ctrl+G'], run: () => stepHit(activeDoc.value, 1), enabled: () => hitCount.value > 0 },
+  { id: 'edit.findPrevious', label: msg('Find Previous'), keys: ['Shift+F3'], run: () => stepHit(activeDoc.value, -1), enabled: () => hitCount.value > 0 },
   { id: 'edit.insertBlank', label: msg('Insert Blank Page'), run: () => actions.insertBlankPage(), enabled: isPdf },
   { id: 'edit.insertFile', label: msg('Insert Page from File…'), run: () => actions.insertFromFileDialog(), enabled: isPdf },
   { id: 'edit.stamps', label: msg('Header, Footer & Watermark…'), run: () => void (stampOpen.value = true), enabled: isPdf },
@@ -193,6 +208,8 @@ export const COMMANDS: Command[] = [
     },
     enabled: () => isPdf() || isImage()
   },
+  // Selected text keeps the browser's own copy (see useShortcuts).
+  { id: 'edit.copyImage', label: msg('Copy Image'), keys: ['Ctrl+C'], run: () => img.copyImage(image()!), enabled: isImage },
   { id: 'edit.invertSelection', label: msg('Invert Selection'), keys: ['Ctrl+Shift+I'], run: () => void img.invertSelection(image()!), enabled: () => isImage() && !!imageSelection.value },
   { id: 'edit.deletePages', label: msg('Delete Selected Pages'), run: () => actions.deletePages(), enabled: isPdf },
   { id: 'edit.addBookmark', label: msg('Add Bookmark'), keys: ['Ctrl+D'], run: () => addBookmark(), enabled: isPdf },
@@ -230,7 +247,7 @@ export const COMMANDS: Command[] = [
     checked: () => settings.value.darkPdf
   },
   { id: 'view.collapseTabs', label: msg('Collapse Tabs'), keys: ['Ctrl+Shift+B'], run: () => updateSettings({ tabsCollapsed: !settings.value.tabsCollapsed }), checked: () => settings.value.tabsCollapsed },
-  { id: 'view.fullscreen', label: msg('Full Screen'), keys: ['F11'], run: () => platform.toggleFullscreen() },
+  { id: 'view.fullscreen', label: msg('Full Screen'), keys: ['F11'], run: async () => platform.setFullscreen(!(await platform.isFullscreen())) },
   { id: 'view.slideshow', label: msg('Slideshow'), keys: ['Ctrl+Shift+F'], run: () => void (slideshow.value = true), enabled: hasDoc },
   { id: 'model.resetView', label: msg('Reset View'), run: () => void (model() && (model()!.viewRequest.value = { kind: 'reset' })) },
   { id: 'model.wireframe', label: msg('Wireframe'), keys: ['W'], run: () => void (model() && (model()!.wireframe.value = !model()!.wireframe.value)), checked: () => !!model()?.wireframe.value },
@@ -256,11 +273,13 @@ export const COMMANDS: Command[] = [
   { id: 'view.signatures', label: msg('Signatures'), run: () => void (signaturesOpen.value = !signaturesOpen.value), checked: () => signaturesOpen.value },
   { id: 'view.customizeToolbar', label: msg('Customize Toolbar…'), run: () => void (customizeOpen.value = true) },
   // Go
-  { id: 'go.previous', label: msg('Previous Page'), keys: ['Ctrl+Up', 'PageUp'], run: () => goPage(-1), enabled: multiPage },
-  { id: 'go.next', label: msg('Next Page'), keys: ['Ctrl+Down', 'PageDown'], run: () => goPage(1), enabled: multiPage },
+  { id: 'go.previous', label: msg('Previous Page'), keys: ['Ctrl+Up', 'PageUp', 'Left'], run: () => goPage(-1), enabled: multiPage },
+  { id: 'go.next', label: msg('Next Page'), keys: ['Ctrl+Down', 'PageDown', 'Right'], run: () => goPage(1), enabled: multiPage },
   { id: 'go.first', label: msg('First Page'), keys: ['Home'], run: () => goPage('first'), enabled: multiPage },
   { id: 'go.last', label: msg('Last Page'), keys: ['End'], run: () => goPage('last'), enabled: multiPage },
   { id: 'go.page', label: msg('Go to Page…'), keys: ['Ctrl+Shift+G'], run: () => goToPagePrompt(), enabled: multiPage },
+  { id: 'go.previousImage', label: msg('Previous Image in Folder'), keys: ['Left'], run: () => stepImage(-1), enabled: () => !!activeDoc.value?.path.value },
+  { id: 'go.nextImage', label: msg('Next Image in Folder'), keys: ['Right'], run: () => stepImage(1), enabled: () => !!activeDoc.value?.path.value },
   { id: 'go.nextTab', label: msg('Next Tab'), keys: ['Ctrl+Tab'], run: () => cycleTab(1) },
   { id: 'go.previousTab', label: msg('Previous Tab'), keys: ['Ctrl+Shift+Tab'], run: () => cycleTab(-1) },
   // Tools
@@ -350,26 +369,30 @@ const ifViewable = () => !!activeDoc.value && activeDoc.value.kind !== 'notice'
 const ifMarkup = () => ifPdf() || isImage()
 const ifPaged = () => ifPdf() || multiPage()
 const VISIBILITY: [(() => boolean), string[]][] = [
-  [hasDoc, ['file.close', 'file.openWith', 'view.customizeToolbar']],
+  [hasDoc, ['file.close', 'file.showInFolder', 'file.copyPath', 'file.openWith', 'view.customizeToolbar']],
   [() => ifPdf() || anyImage() || activeDoc.value?.kind === 'preview', ['file.share']],
   [ifViewable, ['view.inspector']],
   [() => ifPdf() || anyImage(), ['file.versions']],
   [ifViewable, ['view.zoomIn', 'view.zoomOut', 'view.zoomToFit', 'view.fullscreen']],
-  [() => ifPdf() || anyImage(), ['file.print', 'view.actualSize', 'view.slideshow', 'tools.rotateLeft', 'tools.rotateRight']],
+  [() => ifPdf() || anyImage() || canFind(activeDoc.value), ['file.print']],
+  [() => ifPdf() || anyImage() || activeDoc.value?.kind === 'preview', ['view.actualSize']],
+  [() => ifPdf() || anyImage(), [ 'view.slideshow', 'tools.rotateLeft', 'tools.rotateRight']],
   [() => activeDoc.value?.kind === 'model', ['model.wireframe', 'model.autoRotate', 'model.resetView', 'model.shadow', 'model.grid', 'model.view.front', 'model.view.back', 'model.view.left', 'model.view.right', 'model.view.top', 'model.view.bottom']],
   [() => ifPdf() || isImage(), ['file.save', 'file.saveAs', 'edit.undo', 'edit.redo', 'edit.delete']],
   [() => ifPdf() || isImage() || !!model(), ['file.export']],
   [ifPdf, [
-    'file.exportPages', 'file.split', 'edit.selectAll', 'edit.find', 'edit.insertBlank', 'edit.insertFile', 'edit.duplicatePages', 'edit.stamps',
+    'file.exportPages', 'file.split', 'edit.selectAll', 'edit.insertBlank', 'edit.insertFile', 'edit.duplicatePages', 'edit.stamps',
     'edit.deletePages', 'edit.addBookmark', 'view.signatures', 'tools.certSign', 'file.cleanup', 'file.reduce', 'view.toc', 'view.notes', 'view.bookmarks', 'view.continuous', 'view.single', 'view.two',
     'view.contactSheet', 'view.darkPdf', 'tools.highlight', 'tools.note', 'tools.redactText', 'tools.ocr'
   ]],
+  [() => canFind(activeDoc.value), ['edit.find', 'edit.findNext', 'edit.findPrevious']],
   [ifPaged, ['view.hideSidebar', 'view.thumbnails', 'go.previous', 'go.next', 'go.first', 'go.last', 'go.page']],
   [ifMarkup, ['tools.markup', 'tools.text', 'tools.signature', 'tools.redact', 'tools.applyRedactions', 'tools.brush', 'tools.shapes', 'tools.rectangle', 'tools.oval', 'tools.thinner', 'tools.thicker']],
   [() => ifPdf() || anyImage(), ['tools.select', 'tools.hand', 'tools.zoom']],
   [anyImage, ['image.setWallpaper', 'image.setLockScreen', 'tools.copyImageText']],
+  [() => anyImage() && !multiPage(), ['go.previousImage', 'go.nextImage']],
   [isImage, [
-    'edit.invertSelection', 'tools.crop', 'tools.instantAlpha', 'tools.marquee', 'tools.lasso', 'tools.removeBackground', 'tools.copySubject', 'tools.adjustColor',
+    'edit.copyImage', 'edit.invertSelection', 'tools.crop', 'tools.instantAlpha', 'tools.marquee', 'tools.lasso', 'tools.removeBackground', 'tools.copySubject', 'tools.adjustColor',
     'tools.adjustSize', 'tools.straighten', 'tools.flipHorizontal', 'tools.flipVertical'
   ]],
   [() => pdf()?.locked.value === 'restricted', ['file.unlock']],
@@ -402,7 +425,7 @@ for (const id of CHANGES_FILE) {
 // Desktop features need the Rust backend; shell integrations also need Windows.
 const DESKTOP_ONLY = [
   'file.newFromClipboard', 'file.newWindow', 'file.versions', 'file.batch', 'view.signatures',
-  'view.customizeToolbar', 'view.collapseTabs', 'help.updates', 'tools.removeBackground', 'tools.copySubject'
+  'file.showInFolder', 'file.copyPath', 'go.previousImage', 'go.nextImage', 'view.customizeToolbar', 'view.collapseTabs', 'help.updates', 'tools.removeBackground', 'tools.copySubject'
 ]
 const WINDOWS_ONLY = [
   'file.scan', 'file.openWith', 'file.makeDefault', 'image.setWallpaper', 'image.setLockScreen',
@@ -460,15 +483,6 @@ export function commandForCombo(combo: string): string | undefined {
   return ids.find((k) => isVisible(k) && isEnabled(k)) ?? ids[0]
 }
 
-/**
- * Where a command's shortcut is live. Model commands and page tools never apply to
- * the same file, so they may share keys; everything else must be unique.
- */
-export function keyScope(id: string): string {
-  if (id.startsWith('model.')) return 'model'
-  return id.startsWith('tools.') ? 'page' : ''
-}
-
 /** A tooltip with the command’s first shortcut, e.g. "Text box (T)". Pass `label` already translated. */
 export function tip(label: string, id?: string): string {
   const k = id ? keysFor(id)[0] : undefined
@@ -501,11 +515,16 @@ function stepLine(dir: 1 | -1): void {
   restyle(host, { width: stepWidth(WIDTHS, sel?.style.width ?? style.peek().width, dir) })
 }
 
+export async function copyPath(doc: Doc): Promise<void> {
+  await platform.copyText(doc.path.peek()!)
+  toast(t('File path copied'))
+}
+
 async function addBookmark(): Promise<void> {
   const d = pdf()
   if (!d) return
   const path = d.path.peek()
-  if (!path) return
+  if (!path) return toast(t('Save this document to keep bookmarks.'))
   const page = d.current.peek()
   const fallback = t('Page {page}', { page: page + 1 })
   const label = await promptText(t('Add Bookmark'), t('Name'), { initial: fallback, ok: t('Add') })

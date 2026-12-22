@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'preact/hooks'
 import { activeDoc } from '../../state/documents'
-import { imageUrl, toggleFullscreen } from '../../platform'
+import { imageUrl, isFullscreen, setFullscreen } from '../../platform'
 import { slideshow } from '../../state/ui'
 import { t } from '../../i18n'
 
@@ -11,7 +11,9 @@ export function Slideshow() {
   const page = doc && doc.kind !== 'notice' ? doc.current.value : 0
 
   useEffect(() => {
-    void toggleFullscreen()
+    // Someone already in full screen stays there when the slideshow ends.
+    const before = isFullscreen()
+    void before.then(() => setFullscreen(true)).catch(() => undefined)
     const key = (e: KeyboardEvent): void => {
       if (!doc || doc.kind === 'notice') return
       const n = doc.pageCount.value
@@ -25,7 +27,7 @@ export function Slideshow() {
     window.addEventListener('keydown', key, true)
     return () => {
       window.removeEventListener('keydown', key, true)
-      void toggleFullscreen()
+      void before.then((was) => (was ? undefined : setFullscreen(false))).catch(() => undefined)
     }
   }, [])
 

@@ -43,6 +43,25 @@ pub async fn probe(path: String) -> Result<Probe, String> {
     .map_err(|e| e.to_string())?
 }
 
+/// Images next to `path`, for stepping through a folder. By extension only: opening
+/// every file to look at its first bytes takes minutes on a network drive.
+#[tauri::command]
+pub async fn folder_images(path: String) -> Result<Vec<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || images_beside(Path::new(&path))).await.map_err(|e| e.to_string())?
+}
+
+fn images_beside(path: &Path) -> Result<Vec<String>, String> {
+    let dir = path.parent().ok_or("no folder")?;
+    let entries = std::fs::read_dir(dir).map_err(|e| e.to_string())?;
+    Ok(entries
+        .flatten()
+        .filter(|e| !e.file_name().to_string_lossy().starts_with('.'))
+        .map(|e| e.path())
+        .filter(|p| decode::formats::classify(p, &[]) == Kind::Image && p.is_file())
+        .map(|p| p.to_string_lossy().into_owned())
+        .collect())
+}
+
 pub(crate) fn raw_body(request: &Request<'_>) -> Result<Vec<u8>, String> {
     match request.body() {
         InvokeBody::Raw(bytes) => Ok(bytes.clone()),
@@ -144,4 +163,26 @@ fn strip_verbatim(p: &Path) -> String {
 #[tauri::command]
 pub fn log_frontend(level: String, message: String) {
     eprintln!("[webview {level}] {message}");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn finds_the_images_in_a_folder() {
+        let dir = std::env::temp_dir().join(format!("glance-folder-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("album.png")).unwrap();
+        for f in ["a.jpg", "b.HEIC", "c.nef", "notes.txt", "d.pdf", ".hidden.png", "noextension"] {
+            std::fs::write(dir.join(f), b"x").unwrap();
+        }
+        let mut names: Vec<_> = images_beside(&dir.join("a.jpg"))
+            .unwrap()
+            .iter()
+            .map(|p| Path::new(p).file_name().unwrap().to_string_lossy().into_owned())
+            .collect();
+        names.sort();
+        assert_eq!(names, ["a.jpg", "b.HEIC", "c.nef"]);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }

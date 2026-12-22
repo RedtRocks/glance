@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { layoutCollage, type CollageOptions } from '../../core/image/collage'
 import { ImageDoc, docs } from '../../state/documents'
-import { OPEN_FILTERS, openFiles } from '../../state/actions'
+import { IMAGE_EXTS, openFiles } from '../../state/actions'
 import { collageOpen, toast, withBusy } from '../../state/ui'
 import * as platform from '../../platform'
 import { Modal } from './Dialog'
 import { t } from '../../i18n'
 
-const IMAGE_EXTS = OPEN_FILTERS[0].extensions.filter((e) => !['pdf', 'ai', 'ps', 'eps', 'epsf', 'xps', 'oxps', 'cbz'].includes(e))
 type Background = 'white' | 'black' | 'transparent'
 
 async function bitmap(path: string, max?: number): Promise<ImageBitmap> {

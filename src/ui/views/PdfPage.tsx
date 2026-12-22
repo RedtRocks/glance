@@ -3,6 +3,8 @@ import type { PageViewport, RenderTask } from 'pdfjs-dist'
 import type { PdfDoc } from '../../state/documents'
 import { pdfjs } from '../../pdf/engine'
 import { findQuery } from '../../state/ui'
+import { pdfHit } from '../../state/find'
+import { revealRange, showMatches, textLayerMatches } from '../findHighlight'
 import { createLinkService } from '../../pdf/linkService'
 import { setViewport } from '../../pdf/viewports'
 import { MarkupLayer } from '../markup/MarkupLayer'
@@ -23,14 +25,6 @@ interface Props {
   drop?: 'before' | 'after'
 }
 
-function markHits(layer: HTMLElement | null, query: string): void {
-  if (!layer) return
-  const q = query.trim().toLowerCase()
-  for (const span of layer.querySelectorAll('span')) {
-    span.classList.toggle('hit', !!q && (span.textContent ?? '').toLowerCase().includes(q))
-  }
-}
-
 export function PdfPage({ doc, index, scale, width, height, root, dark, drop }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -38,6 +32,8 @@ export function PdfPage({ doc, index, scale, width, height, root, dark, drop }: 
   const annotRef = useRef<HTMLDivElement>(null)
   const [visible, setVisible] = useState(false)
   const [rendered, setRendered] = useState<string | null>(null)
+  /** Which rendering the text layer belongs to. */
+  const [textReady, setTextReady] = useState<string | null>(null)
   const [vp, setVp] = useState<PageViewport | null>(null)
   const revision = doc.revision.value
   const query = findQuery.value
@@ -62,6 +58,7 @@ export function PdfPage({ doc, index, scale, width, height, root, dark, drop }: 
         canvas.height = 0
         textRef.current?.replaceChildren()
         setRendered(null)
+        setTextReady(null)
       }
       return
     }
@@ -101,7 +98,7 @@ export function PdfPage({ doc, index, scale, width, height, root, dark, drop }: 
         const tl = new lib.TextLayer({ textContentSource: page.streamTextContent(), container: host, viewport: css })
         textLayer = tl
         await tl.render().catch(() => undefined)
-        markHits(host, findQuery.peek())
+        setTextReady(key)
       }
       // Links and fillable form fields (PDF.js annotation layer).
       const annotHost = annotRef.current
@@ -147,7 +144,23 @@ export function PdfPage({ doc, index, scale, width, height, root, dark, drop }: 
     }
   }, [visible, scale, revision, index])
 
-  useEffect(() => markHits(textRef.current, query), [query])
+  // Search matches. The current one is scrolled to once, when asked for, not on every redraw.
+  const hit = pdfHit.value
+  const current = hit?.docId === doc.id && hit.page === index ? hit.nth : -1
+  const revealed = useRef(0)
+  useEffect(() => {
+    const layer = textRef.current
+    if (!layer || !textReady) return
+    const ranges = textLayerMatches(layer, query)
+    showMatches(layer, ranges, current)
+    if (current < 0 || !ranges[current] || !hit?.seq || revealed.current === hit.seq) return
+    revealed.current = hit.seq
+    if (root) revealRange(ranges[current], root)
+  }, [query, textReady, current, hit?.seq])
+  useEffect(() => {
+    const layer = textRef.current!
+    return () => showMatches(layer, [])
+  }, [])
 
   return (
     <div

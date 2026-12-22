@@ -1,3 +1,4 @@
+import * as platform from '../../platform'
 import { useState } from 'preact/hooks'
 import type { ImageDoc } from '../../state/documents'
 import { exportOpen } from '../../state/imageState'
@@ -35,7 +36,7 @@ export function ExportDialog({ doc }: { doc: ImageDoc }) {
       <label class="field">
         <span>{t('Format')}</span>
         <select value={format} onChange={(e) => setFormat((e.target as HTMLSelectElement).value as ExportFormat)}>
-          {EXPORT_FORMATS.map((f) => (
+          {EXPORT_FORMATS.filter((f) => platform.canEncode(f.id)).map((f) => (
             <option key={f.id} value={f.id}>
               {t(f.label)}
             </option>

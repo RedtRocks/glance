@@ -1,12 +1,12 @@
 import { signal } from '@preact/signals'
 import type { ComponentChildren } from 'preact'
-import { useEffect, useRef } from 'preact/hooks'
+import { useLayoutEffect, useRef } from 'preact/hooks'
 import { activeDoc, activeId, docs, type Doc } from '../../state/documents'
 import { closeDoc, openWithDialog } from '../../state/actions'
 import { isEnabled, isVisible, runCommand } from '../../state/commands'
 import { markupBar } from '../../state/markupState'
 import { findOpen, findQuery } from '../../state/ui'
-import { hitIndex, hits, runSearch, stepHit } from '../../pdf/search'
+import { canFind, hitCount, hitIndex, runSearch, stepHit } from '../../state/find'
 import { MenuItems, menusFor, visibleEntries } from '../MenuBar'
 import { sidebarBody } from '../sidebar/Sidebar'
 import { bytes } from '../InspectorPane'
@@ -75,9 +75,9 @@ export function PhoneBar({ doc }: { doc: Doc }) {
 
 export function PhoneSearch({ doc }: { doc: Doc }) {
   const input = useRef<HTMLInputElement>(null)
-  useEffect(() => input.current?.focus(), [])
-  if (doc.kind !== 'pdf') return null
-  const count = hits.value.length
+  useLayoutEffect(() => input.current?.focus(), [])
+  if (!canFind(doc)) return null
+  const count = hitCount.value
   const close = (): void => {
     findQuery.value = ''
     void runSearch(doc, '')

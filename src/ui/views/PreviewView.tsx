@@ -5,6 +5,8 @@ import * as platform from '../../platform'
 import { t } from '../../i18n'
 import { openFiles } from '../../state/actions'
 import { useTouchZoom } from '../touchGestures'
+import { wheelZoom } from '../gestures'
+import { showMatches } from '../findHighlight'
 import { FileLoader } from '../web/FileLoader'
 
 /** Office files, text, Markdown, media, books, fonts and email, previewed read-only (preview/render.ts, loaded on demand). */
@@ -16,7 +18,7 @@ export function PreviewView({ doc }: { doc: PreviewDoc }) {
   /** Set while the view itself moves the current page, so scrolling doesn't fight it. */
   const following = useRef(-1)
   /** The zoom the file opened at, which a double-tap returns to. */
-  const startZoom = useRef(1)
+  const startZoom = useRef(0)
 
   useEffect(() => {
     let cancelled = false
@@ -39,17 +41,34 @@ export function PreviewView({ doc }: { doc: PreviewDoc }) {
         doc.sheetNames.value = r.sheetNames
         // A Word page wider than the window (a phone) starts zoomed to fit its width.
         const page = host.current.querySelector<HTMLElement>('section.docx')
-        if (page && page.offsetWidth > scroller.current.clientWidth - 32) doc.zoom.value = Math.max(0.25, (scroller.current.clientWidth - 32) / page.offsetWidth)
+        if (!doc.place && page && page.offsetWidth > scroller.current.clientWidth - 32) doc.zoom.value = Math.max(0.25, (scroller.current.clientWidth - 32) / page.offsetWidth)
         r.setZoom(doc.zoom.peek())
-        startZoom.current = doc.zoom.peek()
+        startZoom.current ||= doc.zoom.peek()
+        // Back to the sheet and the spot the reader left when they changed tabs.
+        const place = doc.place
+        if (place) {
+          if (doc.flavor === 'sheets') r.goTo(doc.current.peek())
+          const el = scroller.current
+          requestAnimationFrame(() => el.scrollTo(place.left, place.top))
+        }
+        doc.finder.value = r.find && r.showMatch ? { find: (q) => r.find!(q), show: (i) => void r.showMatch!(i) } : null
+        doc.print = r.print ? () => r.print!() : null
+        doc.facts.value = r.facts?.() ?? {}
         setState('ready')
       } catch (e) {
         console.error(e)
         if (!cancelled) setState(String((e as Error).message ?? e))
       }
     })()
+    const el = scroller.current!
+    // The arrow keys scroll from the start, without a click into the page first.
+    if (document.activeElement === document.body) el.focus({ preventScroll: true })
     return () => {
       cancelled = true
+      doc.place = { top: el.scrollTop, left: el.scrollLeft }
+      doc.finder.value = null
+      doc.print = null
+      showMatches(host.current ?? el, [])
       rendering.current?.dispose()
       rendering.current = null
     }
@@ -85,6 +104,24 @@ export function PreviewView({ doc }: { doc: PreviewDoc }) {
       <div
         class="office-scroller"
         ref={scroller}
+        tabIndex={-1}
+        onWheel={(e) => {
+          // Ctrl+wheel, or a touchpad pinch (which arrives as one).
+          if (!e.ctrlKey) return
+          e.preventDefault()
+          const el = e.currentTarget as HTMLElement
+          const box = el.getBoundingClientRect()
+          const from = doc.zoom.peek()
+          doc.zoom.value = Math.min(5, Math.max(0.25, wheelZoom(from, e)))
+          // Keep the spot under the pointer where it is.
+          const k = doc.zoom.peek() / from
+          const x = el.scrollLeft + e.clientX - box.left
+          const y = el.scrollTop + e.clientY - box.top
+          requestAnimationFrame(() => {
+            el.scrollLeft = x * k - (e.clientX - box.left)
+            el.scrollTop = y * k - (e.clientY - box.top)
+          })
+        }}
         onClick={(e) => {
           const a = (e.target as HTMLElement).closest('a')
           const href = a?.getAttribute('href')

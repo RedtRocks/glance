@@ -76,7 +76,7 @@ function Viewer() {
   const phone = platform.isWeb && narrowWindow.value
   return (
     <div class="workspace">
-      {sidebarVisible.value && !phone && <Sidebar key={doc.id} doc={doc} />}
+      {sidebarVisible.value && !phone && <Sidebar key={`side-${doc.id}`} doc={doc} />}
       {/* Over the document on a phone: tapping the document puts it away again. */}
       {sidebarVisible.value && narrowWindow.value && !phone && <div class="scrim" onClick={() => (sidebarVisible.value = false)} />}
       <main class="viewer" aria-label={doc.name.value}>
@@ -96,9 +96,9 @@ function Viewer() {
         {phone && <PageCounter doc={doc} />}
         {phone && <PhoneDock doc={doc} />}
       </main>
-      {doc instanceof ImageDoc && doc.editable && adjustColorOpen.value && <AdjustColorPanel key={doc.id} doc={doc} />}
-      {inspectorOpen.value && doc.kind !== 'notice' && <InspectorPane key={doc.id} doc={doc} />}
-      {signaturesOpen.value && doc.kind === 'pdf' && <SignaturesPane key={doc.id} doc={doc} />}
+      {doc instanceof ImageDoc && doc.editable && adjustColorOpen.value && <AdjustColorPanel key={`color-${doc.id}`} doc={doc} />}
+      {inspectorOpen.value && doc.kind !== 'notice' && <InspectorPane key={`info-${doc.id}`} doc={doc} />}
+      {signaturesOpen.value && doc.kind === 'pdf' && <SignaturesPane key={`signatures-${doc.id}`} doc={doc} />}
       {aiOpen.value && platform.isTauri && <AiSidebar doc={doc} />}
     </div>
   )
@@ -268,7 +268,7 @@ export function App() {
       {activeDoc.value instanceof PdfDoc && stampOpen.value && <StampDialog doc={activeDoc.value} />}
       {activeDoc.value instanceof ImageDoc && exportOpen.value && <ExportDialog doc={activeDoc.value} />}
       {activeDoc.value instanceof PdfDoc && exportOpen.value && <PdfExportDialog doc={activeDoc.value} />}
-      {platform.isWeb && <OpeningOverlay />}
+      <OpeningOverlay />
       <DialogHost />
       <Toasts />
       <ContextMenu />

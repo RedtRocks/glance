@@ -106,7 +106,7 @@ export function ColourPanel() {
                 key={i}
                 class={`colour-dot ${i === 0 ? 'primary' : ''}`}
                 style={{ left: `${(x / WHEEL) * 100}%`, top: `${(y / WHEEL) * 100}%`, background: colours[i] }}
-                aria-label={i === 0 ? t('Main colour {colour}', { colour: colours[i] }) : t('Colour {colour}', { colour: colours[i] })}
+                aria-label={i === 0 ? t('Main color {colour}', { colour: colours[i] }) : t('Color {colour}', { colour: colours[i] })}
                 title={t('Drag to change. Right-click to remove.')}
                 onPointerDown={(e) => {
                   if (e.button !== 0) return
@@ -124,13 +124,13 @@ export function ColourPanel() {
           })}
         </div>
         <div class="colour-wheel-actions">
-          <button class="icon-button" aria-label={t('Add a colour')} title={t('Add a colour')} disabled={dots.length >= MAX_DOTS} onClick={addDot}>
+          <button class="icon-button" aria-label={t('Add a color')} title={t('Add a color')} disabled={dots.length >= MAX_DOTS} onClick={addDot}>
             <Icon name="add" size={16} />
           </button>
-          <button class="icon-button" aria-label={t('Remove a colour')} title={t('Remove a colour')} disabled={dots.length < 2} onClick={() => removeDot(dots.length - 1)}>
+          <button class="icon-button" aria-label={t('Remove a color')} title={t('Remove a color')} disabled={dots.length < 2} onClick={() => removeDot(dots.length - 1)}>
             <Icon name="trash" size={16} />
           </button>
-          <button class="btn colour-harmony" disabled={dots.length < 2} title={t('How the other colours follow the main one')} onClick={cycleHarmony}>
+          <button class="btn colour-harmony" disabled={dots.length < 2} title={t('How the other colors follow the main one')} onClick={cycleHarmony}>
             {harmonyName(dots.length < 2 ? 'free' : s.harmony)}
           </button>
         </div>
@@ -148,15 +148,15 @@ export function ColourPanel() {
             onInput={(e) => updateSettings({ grain: Number((e.target as HTMLInputElement).value) })} />
         </label>
 
-        <span class="colour-label">{t('Colours')}</span>
-        <div class="accent-swatches" role="radiogroup" aria-label={t('Colours')}>
+        <span class="colour-label">{t('Colors')}</span>
+        <div class="accent-swatches" role="radiogroup" aria-label={t('Colors')}>
           {ACCENT_PRESETS.map((p) => (
             <button key={p.id} class="accent-swatch" role="radio" aria-checked={colours.length === 1 && colours[0] === p.hex}
               aria-label={accentName(p.id)} title={accentName(p.id)} style={{ background: p.hex }}
               onClick={() => updateSettings({ colours: [p.hex] })} />
           ))}
-          <label class="accent-swatch accent-custom" title={t('Add an exact colour')}>
-            <input type="color" aria-label={t('Add an exact colour')} value={colours[0] ?? DEFAULT_ACCENT}
+          <label class="accent-swatch accent-custom" title={t('Add an exact color')}>
+            <input type="color" aria-label={t('Add an exact color')} value={colours[0] ?? DEFAULT_ACCENT}
               onChange={(e) => {
                 const hex = (e.target as HTMLInputElement).value
                 updateSettings(dots.length && dots.length < MAX_DOTS ? { colours: [...colours, hex], harmony: 'free' } : { colours: [hex] })

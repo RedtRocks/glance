@@ -217,18 +217,9 @@ async function connect(id: string): Promise<Link> {
     protocolVersion: sdk.PROTOCOL_VERSION,
     clientCapabilities: { auth: { terminal: true } },
     // i18n-ignore: for the agent, not the user
-    clientInfo: { name: 'glance', title: 'Glance', version: await appVersion() }
+    clientInfo: { name: 'glance', title: 'Glance', version: (await platform.appVersion()) ?? '0' }
   })
   return link
-}
-
-async function appVersion(): Promise<string> {
-  try {
-    const { getVersion } = await import('@tauri-apps/api/app')
-    return await getVersion()
-  } catch {
-    return '0'
-  }
 }
 
 function link(id: string): Promise<Link> {

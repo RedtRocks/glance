@@ -173,6 +173,7 @@ pub fn run() {
             store_package,
             flatpak,
             commands::probe,
+            commands::folder_images,
             commands::write_file,
             commands::write_temp,
             commands::ghostscript_available,

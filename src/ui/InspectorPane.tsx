@@ -3,6 +3,7 @@ import type { Doc } from '../state/documents'
 import { report, inspectorOpen, toast } from '../state/ui'
 import * as platform from '../platform'
 import { Icon } from './Icon'
+import { fileKind, KIND_NAMES } from '../core/fileKinds'
 import { intlLocale, locale, t } from '../i18n'
 
 type Rows = [string, string][]
@@ -71,6 +72,13 @@ export function InspectorPane({ doc }: { doc: Doc }) {
       if (nat) rows.push([t('Dimensions'), t('{width} × {height} pixels', { width: nat.width, height: nat.height })])
       if (doc.pageCount.value > 1) rows.push([t('Pages'), doc.pageCount.value.toLocaleString(intlLocale.value)])
       if (path) void platform.imageMetadata(path).then((m) => alive && setMeta(m)).catch(() => alive && setMeta(null))
+    } else if (doc.kind === 'preview' || doc.kind === 'model') {
+      rows.push([t('Kind'), t(KIND_NAMES[fileKind(doc.name.value)])], [t('Size'), bytes(doc.probe.size)])
+      if (doc.kind === 'preview') {
+        const n = doc.pageCount.value
+        if (n > 1) rows.push([doc.flavor === 'slides' ? t('Slides') : doc.flavor === 'sheets' ? t('Sheets') : t('Pages'), n.toLocaleString(intlLocale.value)])
+        for (const [name, value] of Object.entries(doc.facts.value)) rows.push([name, typeof value === 'number' ? value.toLocaleString(intlLocale.value) : value])
+      }
     } else if (doc.kind === 'pdf') {
       rows.push([t('Kind'), t('PDF document')], [t('Size'), bytes(doc.bytes.length)], [t('Pages'), doc.pageCount.value.toLocaleString(intlLocale.value)])
       const proxy = doc.proxy.value
@@ -110,7 +118,7 @@ export function InspectorPane({ doc }: { doc: Doc }) {
     return () => {
       alive = false
     }
-  }, [doc, path, version, doc.kind === 'image' ? doc.natural.value : null, locale.value])
+  }, [doc, path, version, doc.kind === 'image' ? doc.natural.value : null, doc.kind === 'preview' ? doc.facts.value : null, locale.value])
 
   const removeLocation = async (): Promise<void> => {
     if (!path) return

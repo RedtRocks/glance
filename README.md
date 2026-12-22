@@ -115,7 +115,7 @@ Click a group to open it. Everything listed works today.
 - PDFs: continuous, single or two-page view, zoom, sharp HiDPI rendering, text selection, links, search, print, slideshow and a dark mode for pages
 - Thumbnails, table of contents, contact sheet, Highlights & Notes sidebar and bookmarks
 - Images: JPEG, PNG, GIF, WebP, AVIF, HEIC, JPEG XL, TIFF, PSD, OpenEXR, SVG, camera RAW and many more
-- Read-only previews of Word, PowerPoint, Excel and CSV (old 97-2003 `.doc`, `.ppt` and `.xls` too), with Open with… to edit them in Office
+- Read-only previews of Word, PowerPoint, Excel and CSV (old 97-2003 `.doc`, `.ppt` and `.xls` too), searchable and printable, with Open with… to edit them in Office
 - Previews of text and code (with syntax colours), Markdown, video, audio, EPUB e-books, fonts and email (`.eml`, `.msg`). Nothing in them loads from the internet
 - 3D models: GLB/glTF, OBJ, STL, PLY, 3MF, DAE, FBX, USDZ and 3DS, with camera views, wireframe, turntable, lighting, backgrounds, clay/normals/X-ray materials, ground shadow, grid, animations and snapshots
 - Text recognition (Windows OCR): scanned PDFs become searchable and selectable, and you can copy text from images
@@ -164,7 +164,7 @@ Click a group to open it. Everything listed works today.
 <details>
 <summary><b>Look, shortcuts and Windows integration</b></summary>
 
-- Customise tab: colour-wheel window colours with gradients and grain, tabs on top or down the side, collapsible tabs, and the Glance (Wollo) or Windows 11 look
+- Customize tab: colour-wheel window colours with gradients and grain, tabs on top or down the side, collapsible tabs, and the Glance (Wollo) or Windows 11 look
 - Context-aware toolbar you can customise, and rebindable keyboard shortcuts (Windows conventions, common Mac shortcuts, Photoshop-style single-key tools)
 - Touchpad and touchscreen gestures: pinch to zoom, double-tap, swipe between pages and photos, two-finger orbit for 3D models
 - Explorer right-click menu: Open in Glance, Combine into PDF, Remove Location Info. Explorer thumbnails for PDF, RAW, PSD and more

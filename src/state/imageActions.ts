@@ -131,6 +131,19 @@ export async function copySubject(doc: ImageDoc): Promise<void> {
   }
 }
 
+/** Copy Image: what is selected, or else the whole picture with its markup. */
+export async function copyImage(doc: ImageDoc): Promise<void> {
+  const sel = imageSelection.peek()
+  const b = selBounds()
+  let r = await engine.flatten(doc)
+  if (sel && b && b.width >= 1 && b.height >= 1) {
+    if (sel.kind !== 'rect') r = await engine.maskOut(r, (await selectionMask(r))!, 'keep')
+    r = crop(r, b)
+  }
+  await platform.copyPngToClipboard(await engine.encodePng(r))
+  toast(sel ? t('Selection copied') : t('Image copied'))
+}
+
 export async function adjustSize(doc: ImageDoc, width: number, height: number): Promise<void> {
   await withBusy(t('Resizing…'), () =>
     pixels(doc, msg('Adjust Size'), (r) => engine.resize(r, width, height), (before, after) => [after.width / before.width, 0, 0, after.height / before.height, 0, 0])
@@ -178,7 +191,7 @@ function hasTransparency(r: Raster): boolean {
 
 export async function saveImage(doc: ImageDoc, opts: { auto?: boolean } = {}): Promise<void> {
   const path = doc.path.peek()
-  if (!path || !doc.writableInPlace) return opts.auto ? undefined : saveImageAs(doc)
+  if (!path || !doc.writableInPlace || !platform.canEncode(extOf(path))) return opts.auto ? undefined : saveImageAs(doc)
   if (!doc.dirty.peek()) return
   // Autosave re-encodes only lossless formats; JPEG would lose quality on every save.
   if (opts.auto && (LOSSY.includes(extOf(path)) || doc.redactions.peek().length)) return

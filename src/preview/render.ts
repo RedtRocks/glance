@@ -15,6 +15,8 @@
 import type { PreviewFlavor } from '../core/previews'
 import { previewExt } from '../core/previews'
 import * as platform from '../platform'
+import { matchRanges, revealRange, showMatches } from '../ui/findHighlight'
+import type { GridSheet } from './grid'
 import { t } from '../i18n'
 
 export interface PreviewRendering {
@@ -24,6 +26,13 @@ export interface PreviewRendering {
   sheetNames: string[]
   goTo(index: number): void
   setZoom(scale: number): void
+  /** Marks every match and returns how many there are; undefined where there is no text. */
+  find?(query: string): number
+  showMatch?(index: number): void | Promise<void>
+  /** The file laid out for paper. */
+  print?(): HTMLElement | Promise<HTMLElement>
+  /** Extra lines for the Inspector. */
+  facts?(): Record<string, string | number>
   dispose(): void
 }
 
@@ -57,7 +66,7 @@ export async function renderPreview(flavor: PreviewFlavor, file: PreviewFile, co
       rendering = ['ppt', 'pps', 'pot'].includes(ext) ? await renderLegacySlides(bytes, container, opts) : await renderSlides(bytes, container, opts)
       break
     case 'sheets':
-      rendering = await renderSheets(ext, bytes, container)
+      rendering = await renderSheets(ext, bytes, container, opts)
       break
     case 'text':
       rendering = await (await import('./text')).renderText(ext, bytes, container)
@@ -76,7 +85,29 @@ export async function renderPreview(flavor: PreviewFlavor, file: PreviewFile, co
       break
   }
   defuseLinks(container)
-  return rendering
+  return flavor === 'font' ? rendering : { ...htmlText(container, opts.scroller), ...rendering }
+}
+
+/** Find and print for previews that are plain HTML from start to end. */
+function htmlText(container: HTMLElement, scroller: HTMLElement): Pick<PreviewRendering, 'find' | 'showMatch' | 'print'> {
+  let ranges: Range[] = []
+  return {
+    find: (query) => {
+      ranges = matchRanges(container, query)
+      showMatches(container, ranges)
+      return ranges.length
+    },
+    showMatch: (i) => {
+      showMatches(container, ranges, i)
+      revealRange(ranges[i], scroller)
+    },
+    print: () => {
+      const copy = container.cloneNode(true) as HTMLElement
+      // On paper everything is at its own size, whatever the zoom on screen.
+      for (const el of copy.querySelectorAll<HTMLElement>('[style*="zoom"]')) el.style.zoom = ''
+      return copy
+    }
+  }
 }
 
 /** Zooms a block of HTML with CSS zoom; most previews need nothing more. */
@@ -244,11 +275,50 @@ async function renderSlides(bytes: Uint8Array, container: HTMLElement, opts: Ren
     listOptions: { windowed: true },
     onSlideChange: (i) => opts.onCurrent(i)
   })
+  let hits: ReturnType<typeof viewer.searchText> = []
+  let wanted = ''
+  let seq = 0
   return {
     pageCount: Math.max(1, viewer.slideCount),
     sheetNames: [],
     goTo: (i) => void viewer.goToSlide(i),
     setZoom: (scale) => void viewer.setZoom(Math.round(scale * 100)),
+    // Only slides near the view exist as HTML, so the viewer searches the deck itself.
+    find: (query) => {
+      seq++
+      wanted = query.trim()
+      hits = wanted ? viewer.searchText(wanted) : []
+      showMatches(host, matchRanges(host, wanted))
+      return hits.length
+    },
+    showMatch: async (i) => {
+      const run = ++seq
+      viewer.clearSearchHighlights()
+      // The viewer finds the text box; the words in it are marked like everywhere else.
+      const box = await viewer.highlightSearchResult(hits[i], { className: 'slide-match', scrollIntoView: { block: 'center' } })
+      if (run !== seq || !box) return
+      const ranges = matchRanges(host, wanted)
+      const area = box.element.getBoundingClientRect()
+      const at = ranges.findIndex((r) => {
+        const m = r.getBoundingClientRect()
+        return m.top >= area.top - 4 && m.left >= area.left - 4 && m.bottom <= area.bottom + 40 && m.right <= area.right + 40
+      })
+      showMatches(host, ranges, at)
+      if (at >= 0) revealRange(ranges[at], opts.scroller)
+    },
+    print: () => {
+      const all = document.createElement('div')
+      all.className = 'print-slides'
+      for (let i = 0; i < viewer.slideCount; i++) {
+        const page = document.createElement('div')
+        page.className = 'print-slide'
+        page.style.width = `${viewer.slideWidth}px`
+        page.style.height = `${viewer.slideHeight}px`
+        viewer.renderSlideToContainer(i, page, 1)
+        all.append(page)
+      }
+      return all
+    },
     dispose: () => host.replaceChildren()
   }
 }
@@ -305,20 +375,26 @@ async function renderLegacySlides(bytes: Uint8Array, container: HTMLElement, opt
 // ---------------------------------------------------------------------------
 // Excel, CSV and TSV
 
-interface Sheet {
-  name: string
-  table: HTMLTableElement
-}
-
-async function renderSheets(ext: string, bytes: Uint8Array, container: HTMLElement): Promise<PreviewRendering> {
-  const sheets = ext === 'csv' || ext === 'tsv' ? [delimitedSheet(new TextDecoder().decode(bytes), ext === 'tsv' ? '\t' : ',')] : await workbookSheets(ext, bytes)
+async function renderSheets(ext: string, bytes: Uint8Array, container: HTMLElement, opts: RenderOptions): Promise<PreviewRendering> {
+  const { columnName, findCells, fullTable, gridView, PRINT_ROWS } = await import('./grid')
+  const sheets = ext === 'csv' || ext === 'tsv' ? [await delimitedSheet(ext, bytes)] : await workbookSheets(ext, bytes)
   const host = document.createElement('div')
   host.className = 'office-sheets'
   container.append(host)
-  let shown = 0
+  let shown = -1
+  let view: import('./grid').GridView | null = null
+  let hits: { sheet: number; r: number; c: number }[] = []
+  let current = -1
+  const mark = (): void => view?.mark(hits.filter((h) => h.sheet === shown), current < 0 ? -1 : hits.filter((h) => h.sheet === shown).indexOf(hits[current]))
   const show = (i: number): void => {
-    shown = Math.min(Math.max(i, 0), sheets.length - 1)
-    host.replaceChildren(sheets[shown].table)
+    const next = Math.min(Math.max(i, 0), sheets.length - 1)
+    if (next === shown) return
+    shown = next
+    view?.dispose()
+    view = gridView(sheets[shown], opts.scroller)
+    host.replaceChildren(view.el)
+    opts.scroller.scrollTop = opts.scroller.scrollLeft = 0
+    mark()
   }
   show(0)
   return {
@@ -326,122 +402,60 @@ async function renderSheets(ext: string, bytes: Uint8Array, container: HTMLEleme
     sheetNames: sheets.map((s) => s.name),
     goTo: show,
     setZoom: (scale) => (host.style.zoom = String(scale)),
-    dispose: () => host.replaceChildren()
+    find: (query) => {
+      hits = sheets.flatMap((s, sheet) => findCells(s, query).map((cell) => ({ sheet, ...cell })))
+      current = -1
+      mark()
+      return hits.length
+    },
+    showMatch: (i) => {
+      current = i
+      const hit = hits[i]
+      if (hit.sheet !== shown) {
+        show(hit.sheet)
+        opts.onCurrent(hit.sheet)
+      }
+      mark()
+      view?.reveal(hit)
+    },
+    print: () => {
+      const page = document.createElement('div')
+      page.className = 'office-sheets'
+      const sheet = sheets[shown]
+      page.append(fullTable(sheet, PRINT_ROWS))
+      if (sheet.rows > PRINT_ROWS) {
+        const note = document.createElement('p')
+        note.textContent = t('Rows after {row} aren’t printed.', { row: PRINT_ROWS })
+        page.append(note)
+      }
+      return page
+    },
+    // What the Inspector says about the file.
+    facts: () => ({ [t('Rows')]: sheets[shown].rows, [t('Columns')]: `${sheets[shown].cols} (A–${columnName(Math.max(0, sheets[shown].cols - 1))})` }),
+    dispose: () => {
+      view?.dispose()
+      host.replaceChildren()
+    }
   }
 }
 
-/** Parses CSV/TSV with quoted fields ("a, b" and doubled "" quotes). */
-export function parseDelimited(text: string, sep: string): string[][] {
-  const rows: string[][] = []
-  let row: string[] = []
-  let field = ''
-  let quoted = false
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i]
-    if (quoted) {
-      if (c === '"' && text[i + 1] === '"') {
-        field += '"'
-        i++
-      } else if (c === '"') quoted = false
-      else field += c
-    } else if (c === '"' && field === '') quoted = true
-    else if (c === sep) {
-      row.push(field)
-      field = ''
-    } else if (c === '\n' || c === '\r') {
-      if (c === '\r' && text[i + 1] === '\n') i++
-      row.push(field)
-      rows.push(row)
-      row = []
-      field = ''
-    } else field += c
+async function delimitedSheet(ext: string, bytes: Uint8Array): Promise<GridSheet> {
+  const [{ decodeText }, { guessSeparator, looksNumeric, parseDelimited }] = await Promise.all([import('./text'), import('../core/delimited')])
+  const text = decodeText(bytes)
+  const sep = ext === 'tsv' ? '\t' : guessSeparator(text)
+  const rows = parseDelimited(text.replace(/^sep=.\r?\n/i, ''), sep)
+  return {
+    name: '',
+    rows: rows.length,
+    cols: rows.reduce((n, r) => Math.max(n, r.length), 0),
+    cell: (r, c) => {
+      const v = rows[r]?.[c]
+      return v ? { text: v, number: looksNumeric(v) } : undefined
+    }
   }
-  if (field !== '' || row.length) {
-    row.push(field)
-    rows.push(row)
-  }
-  return rows
 }
 
-function delimitedSheet(text: string, sep: string): Sheet {
-  const rows = parseDelimited(text.replace(/^﻿/, ''), sep)
-  const width = Math.max(0, ...rows.map((r) => r.length))
-  const table = gridTable(rows.length, width)
-  rows.forEach((r, y) =>
-    r.forEach((v, x) => {
-      const td = table.rows[y + 1].cells[x + 1]
-      td.textContent = v
-      if (v !== '' && !isNaN(Number(v))) td.classList.add('num')
-    })
-  )
-  return { name: '', table }
-}
-
-/** A table with A, B, C… across the top and row numbers down the side, like a spreadsheet. */
-function gridTable(rows: number, cols: number): HTMLTableElement {
-  const table = document.createElement('table')
-  table.className = 'sheet-grid'
-  const head = table.insertRow()
-  head.appendChild(document.createElement('th'))
-  for (let x = 0; x < cols; x++) {
-    const th = document.createElement('th')
-    th.textContent = columnName(x)
-    head.appendChild(th)
-  }
-  for (let y = 0; y < rows; y++) {
-    const tr = table.insertRow()
-    const th = document.createElement('th')
-    th.textContent = String(y + 1)
-    tr.appendChild(th)
-    for (let x = 0; x < cols; x++) tr.insertCell()
-  }
-  return table
-}
-
-export function columnName(i: number): string {
-  let s = ''
-  for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s
-  return s
-}
-
-async function workbookSheets(ext: string, bytes: Uint8Array): Promise<Sheet[]> {
+async function workbookSheets(ext: string, bytes: Uint8Array): Promise<GridSheet[]> {
   const workbook = ext === 'xls' || ext === 'xlt' ? (await import('./xls')).readXls(bytes) : await (await import('./xlsx')).readXlsx(bytes)
-  return workbook.map((sheet) => {
-    // A little room past the data, as a spreadsheet would show.
-    const table = gridTable(Math.max(sheet.rows, 1), Math.max(sheet.cols, 1))
-    // Widths are in characters, about 7px each at Excel's default font.
-    for (const [c, w] of sheet.widths) {
-      const th = table.rows[0].cells[c + 1]
-      if (th) th.style.width = th.style.minWidth = `${Math.round(w * 7 + 5)}px`
-    }
-    for (const [r, h] of sheet.heights) if (table.rows[r + 1]) table.rows[r + 1].style.height = `${Math.round(h * 1.33)}px`
-    for (const [key, cell] of sheet.cells) {
-      const [r, c] = key.split(':').map(Number)
-      const td = table.rows[r + 1]?.cells[c + 1]
-      if (!td) continue
-      td.textContent = cell.text
-      const st = cell.style
-      if (st.bold) td.style.fontWeight = '700'
-      if (st.italic) td.style.fontStyle = 'italic'
-      if (st.underline) td.style.textDecoration = 'underline'
-      if (st.size) td.style.fontSize = `${Math.round(st.size * 1.33)}px`
-      if (st.color) td.style.color = st.color
-      if (st.fill) td.style.background = st.fill
-      if (st.align && ['left', 'center', 'right'].includes(st.align)) td.style.textAlign = st.align
-      else if (cell.number) td.classList.add('num')
-      if (st.wrap) td.style.whiteSpace = 'pre-wrap'
-    }
-    // Merged ranges: the top-left cell spans, the cells it covers go (right to left, so indexes hold).
-    const covered: [number, number][] = []
-    for (const m of sheet.merges) {
-      const td = table.rows[m.r + 1]?.cells[m.c + 1]
-      if (!td) continue
-      td.rowSpan = m.rows
-      td.colSpan = m.cols
-      for (let r = m.r; r < m.r + m.rows; r++) for (let c = m.c; c < m.c + m.cols; c++) if (r !== m.r || c !== m.c) covered.push([r, c])
-    }
-    covered.sort((a, b) => b[1] - a[1])
-    for (const [r, c] of covered) table.rows[r + 1]?.cells[c + 1]?.remove()
-    return { name: sheet.name, table }
-  })
+  return workbook.map((s) => ({ name: s.name, rows: s.rows, cols: s.cols, widths: s.widths, heights: s.heights, merges: s.merges, cell: (r, c) => s.cells.get(`${r}:${c}`) }))
 }

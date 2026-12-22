@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { comboFromEvent, findConflicts, normalizeCombo } from '../src/core/shortcuts'
+import { comboFromEvent, findConflicts, normalizeCombo, keyScope } from '../src/core/shortcuts'
 
 const ev = (key: string, code: string, mods: Partial<Record<'ctrlKey' | 'altKey' | 'shiftKey' | 'metaKey', boolean>> = {}) => ({
   key,
@@ -24,6 +24,11 @@ describe('shortcuts', () => {
     expect(comboFromEvent(ev('@', 'Digit2', { shiftKey: true }))).toBe('Shift+2')
     expect(comboFromEvent(ev('+', 'Equal', { ctrlKey: true, shiftKey: true }))).toBe('Ctrl+Shift+=')
     expect(comboFromEvent(ev('Control', 'ControlLeft', { ctrlKey: true }))).toBeNull()
+  })
+  it('goes by the letter typed on QWERTZ and AZERTY, and by position in other scripts', () => {
+    expect(comboFromEvent(ev('z', 'KeyY', { ctrlKey: true }))).toBe('Ctrl+Z')
+    expect(comboFromEvent(ev('a', 'KeyQ', { ctrlKey: true }))).toBe('Ctrl+A')
+    expect(comboFromEvent(ev('я', 'KeyZ', { ctrlKey: true }))).toBe('Ctrl+Z')
   })
   it('reports conflicting bindings', () => {
     expect(findConflicts({ a: ['Ctrl+S'], b: ['Ctrl+S', 'F2'], c: ['F3'] })).toEqual([['Ctrl+S', ['a', 'b']]])
@@ -78,7 +83,9 @@ describe('tool shortcuts', () => {
       'tools.crop': 'C', 'tools.thinner': '[', 'tools.thicker': ']', 'view.zoomToFit': 'Shift+1', 'view.actualSize': 'Shift+0'
     }
     for (const [id, key] of Object.entries(expected)) expect(map[id], id).toContain(key)
-    const scope = (id: string) => (id.startsWith('model.') ? 'model' : id.startsWith('tools.') ? 'page' : '')
-    expect(findConflicts(map, scope)).toEqual([])
+    expect(findConflicts(map, keyScope)).toEqual([])
+    // The only keys two commands share, and never for the same file.
+    expect(keyScope('go.next')).not.toBe(keyScope('go.nextImage'))
+    expect(keyScope('go.first')).toBe('')
   })
 })

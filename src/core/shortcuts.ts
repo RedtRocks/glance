@@ -45,9 +45,12 @@ export function normalizeCombo(combo: string): Combo {
 /** Canonical combo for a keyboard event, or null for bare modifier presses. */
 export function comboFromEvent(e: Pick<KeyboardEvent, 'key' | 'code' | 'ctrlKey' | 'metaKey' | 'altKey' | 'shiftKey'>): Combo | null {
   if (['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) return null
-  // Use the physical key for letters/digits so Shift or layouts don't change the combo.
+  // Letters by what they type, so Ctrl+Z is Undo on German and French keyboards too; by
+  // position where the layout has other letters (Greek, Cyrillic). Digits by position, so
+  // Shift doesn't change them.
   let key: string
-  if (/^Key[A-Z]$/.test(e.code)) key = e.code.slice(3)
+  if (/^[a-z]$/i.test(e.key)) key = e.key.toUpperCase()
+  else if (/^Key[A-Z]$/.test(e.code)) key = e.code.slice(3)
   else if (/^Digit[0-9]$/.test(e.code)) key = e.code.slice(5)
   else if (e.code === 'Equal' || e.code === 'NumpadAdd') key = '='
   else if (e.code === 'Minus' || e.code === 'NumpadSubtract') key = '-'
@@ -89,6 +92,18 @@ export function findConflicts(bindings: Record<string, Combo[]>, scopeOf: (id: s
   return [...byCombo.entries()]
     .map(([combo, ids]) => [combo, ids.filter((id) => ids.some((other) => other !== id && clash(id, other)))] as [Combo, string[]])
     .filter(([, ids]) => ids.length > 1)
+}
+
+/**
+ * Where a command's shortcut is live. Model commands and page tools never apply to
+ * the same file, nor do turning pages and stepping through a folder, so they may share
+ * keys; everything else must be unique.
+ */
+export function keyScope(id: string): string {
+  if (id.startsWith('model.')) return 'model'
+  if (/^go\.(next|previous)Image$/.test(id)) return 'folder'
+  if (id === 'go.next' || id === 'go.previous') return 'paged'
+  return id.startsWith('tools.') ? 'page' : ''
 }
 
 /**
