@@ -1,8 +1,10 @@
 import { activeId, docs, moveDoc, type Doc } from '../state/documents'
-import { contextMenu, type ContextMenuItem } from '../state/ui'
+import { contextMenu } from '../state/ui'
 import { closeDoc, openWithDialog } from '../state/actions'
 import { Icon } from './Icon'
-import { commandById, isVisible, keysFor, runCommand } from '../state/commands'
+import { KindIcon } from './KindIcon'
+import { commandItems } from './documentMenu'
+import { keysFor } from '../state/commands'
 import { displayCombo } from '../core/shortcuts'
 import { dropTabId } from './dragState'
 import { settings, updateSettings } from '../state/settings'
@@ -11,11 +13,6 @@ import { t } from '../i18n'
 function openTip(): string {
   const k = keysFor('file.open')[0]
   return k ? t('Open ({shortcut})', { shortcut: displayCombo(k) }) : t('Open')
-}
-
-function kindIcon(doc: Doc) {
-  if (doc.kind === 'image') return <Icon name="image" size={16} />
-  return <Icon name="document" size={16} />
 }
 
 function collapseTip(collapsed: boolean): string {
@@ -36,8 +33,7 @@ function tabMenu(doc: Doc, x: number, y: number): void {
   activeId.value = doc.id
   const list = docs.peek()
   const after = list.slice(list.indexOf(doc) + 1)
-  const command = (id: string): ContextMenuItem[] => (isVisible(id) ? [{ label: t(commandById.get(id)!.label), run: () => runCommand(id), disabled: !doc.path.peek() }] : [])
-  const file = [...command('file.showInFolder'), ...command('file.copyPath')]
+  const file = commandItems('file.showInFolder', 'file.copyPath')
   contextMenu.value = {
     x,
     y,
@@ -159,7 +155,7 @@ export function TabStrip({ vertical = false }: { vertical?: boolean }) {
               tabMenu(doc, pointer ? e.clientX : r.left + 12, pointer ? e.clientY : r.bottom)
             }}
           >
-            {kindIcon(doc)}
+            <KindIcon name={doc.path.value ?? doc.name.value} />
             <span class="tab-title">{doc.name.value}</span>
             {doc.dirty.value && <span class="tab-dirty" aria-label={t('Edited')}>•</span>}
             <button

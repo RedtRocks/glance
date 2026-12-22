@@ -40,6 +40,10 @@ export interface Settings {
   language: string
   /** Reopen the files that were open when Glance last closed. */
   reopenTabs: boolean
+  /** Keep a list of recently opened files for the start screen (state/recent.ts). */
+  recentFiles: boolean
+  /** Kinds of file whose "Glance shows a preview" bar was closed. */
+  hintsClosed: string[]
   /** The "Make Glance your default viewer?" bar was shown and answered or closed. */
   defaultAppAsked?: boolean
   /** AI apps connected through glance-mcp may use Glance's tools (Settings → AI apps). */
@@ -48,7 +52,7 @@ export interface Settings {
   countInstall: boolean
 }
 
-export const DEFAULT_TOOLBAR = ['sidebar', 'pageControls', 'spacer', 'zoomOut', 'zoomIn', 'rotate', 'highlight', 'markup', 'askAi', 'search', 'overflow']
+export const DEFAULT_TOOLBAR = ['sidebar', 'pageControls', 'spacer', 'zoomOut', 'zoomLevel', 'zoomIn', 'rotate', 'highlight', 'markup', 'askAi', 'search', 'overflow']
 
 const DEFAULTS: Settings = {
   theme: 'system',
@@ -68,6 +72,8 @@ const DEFAULTS: Settings = {
   autosave: true,
   language: 'system',
   reopenTabs: false,
+  recentFiles: true,
+  hintsClosed: [],
   aiApps: true,
   countInstall: true
 }
@@ -91,7 +97,7 @@ function withValidColours(s: Settings): Settings {
 }
 
 /** Toolbar items added in later versions are appended for users with a saved toolbar. */
-const ADDED_ITEMS: Record<string, string> = { highlight: 'rotate', markup: 'highlight', askAi: 'markup' }
+const ADDED_ITEMS: Record<string, string> = { zoomLevel: 'zoomOut', highlight: 'rotate', markup: 'highlight', askAi: 'markup' }
 
 function load(): Settings {
   try {

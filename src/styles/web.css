@@ -483,6 +483,53 @@
   padding: 0 32px;
   font-size: 17px;
 }
+:root[data-look='wollo'] .tb-zoom {
+  height: 40px;
+  border-radius: 9999px;
+  color: var(--ink);
+  font-size: 14px;
+}
+/* With files to go back to, the hero makes room for them. */
+:root[data-look='wollo'] .welcome.with-recent {
+  gap: 16px;
+  overflow-y: auto;
+  justify-content: safe center;
+}
+:root[data-look='wollo'] .welcome.with-recent img {
+  width: 56px;
+  height: 56px;
+}
+:root[data-look='wollo'] .welcome.with-recent h1 {
+  font-size: 44px;
+  line-height: 48px;
+}
+:root[data-look='wollo'] .welcome.with-recent .btn.primary {
+  min-height: 48px;
+}
+:root[data-look='wollo'] .recent h2 {
+  font-size: 15px;
+}
+:root[data-look='wollo'] .recent-file {
+  padding: 12px;
+  border-color: transparent;
+  border-radius: 16px;
+  background: var(--bg-solid);
+}
+:root[data-look='wollo'] .recent-tile {
+  border-radius: 12px;
+}
+:root[data-look='wollo'] .shortcut-search {
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 9999px;
+  background: var(--subtle);
+}
+:root[data-look='wollo'] .shortcut-key {
+  height: 32px;
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 13px;
+}
 :root[data-look='wollo'] .welcome .hint {
   font-size: 13px;
   line-height: 20px;

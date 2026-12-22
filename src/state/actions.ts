@@ -24,6 +24,7 @@ import {
 import { alertDialog, opening, promptText, showDialog, toast, withBusy } from './ui'
 import { applyImageRedactions, editableImage, rotateImage, saveImage, saveImageAs } from './imageActions'
 import * as versions from './versions'
+import { noteOpened, forgetRecent } from './recent'
 import { flushAutosave } from './autosave'
 import { msg, t } from '../i18n'
 import { mayHaveSignatures } from '../core/signatureStatus'
@@ -250,6 +251,7 @@ async function openOne(path: string): Promise<Doc | null> {
   if (!doc) void platform.releaseFile(path)
   else {
     void versions.rememberStamp(doc)
+    noteOpened(path)
     trackUse(doc)
   }
   return doc
@@ -371,6 +373,7 @@ async function openBatch(paths: string[], opts: { quiet?: boolean }): Promise<vo
         await openOne(p)
       } catch (e) {
         console.error(e)
+        forgetRecent(p)
         if (!opts.quiet) toast(t('Couldn’t open {file}: {error}', { file: platform.baseName(p), error: explainFileError(e, platform.isWindows) }), 'error')
       }
     }
