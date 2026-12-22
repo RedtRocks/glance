@@ -1324,6 +1324,9 @@
   height: 48px;
   font-size: 16px;
 }
+.more-group .menu-sep {
+  margin: 4px 0;
+}
 .more-group .menu-keys {
   display: none;
 }
@@ -1389,6 +1392,9 @@
 }
 @media (max-width: 700px) {
   /* Clear of the floating dock. */
+  :root:has(.phone-dock) .model-controls {
+    bottom: 100px;
+  }
   :root[data-look='wollo'] .office-scroller {
     padding-bottom: 96px;
   }

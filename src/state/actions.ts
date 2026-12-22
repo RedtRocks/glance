@@ -32,6 +32,8 @@ import { PREVIEWS, previewFlavor } from '../core/previews'
 import type { Protection } from '../core/protect'
 import { linuxInstallCommand } from '../core/packages'
 import { explainFileError } from '../core/fileErrors'
+import { outputExt } from '../core/image/batch'
+import { pngOrJpeg } from '../core/jpeg'
 
 async function ghostscriptInstallCommand(): Promise<string> {
   if (!platform.isTauri || platform.isWindows) return 'winget install ArtifexSoftware.GhostScript'
@@ -621,14 +623,19 @@ export async function movePages(doc: PdfDoc, pages: number[], to: number): Promi
 
 /** Converts any image Glance can display into PNG/JPEG bytes pdf-lib can embed. */
 export async function imageForPdf(probe: Probe): Promise<PageOps.ImageInput> {
-  if (/\.(jpe?g|jfif)$/i.test(probe.path)) return { bytes: await platform.readFile(probe.path), type: 'jpg' }
-  if (/\.png$/i.test(probe.path)) return { bytes: await platform.readFile(probe.path), type: 'png' }
+  if (/\.(jpe?g|jfif|png)$/i.test(probe.path)) {
+    const bytes = await platform.readFile(probe.path)
+    const type = pngOrJpeg(bytes)
+    if (type) return { bytes, type }
+  }
   const res = await fetch(await platform.imageUrlAsync(probe))
   const bitmap = await createImageBitmap(await res.blob())
   const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
   canvas.getContext('2d')!.drawImage(bitmap, 0, 0)
-  const blob = await canvas.convertToBlob({ type: 'image/png' })
-  return { bytes: new Uint8Array(await blob.arrayBuffer()), type: 'png' }
+  // A HEIC or RAW photo as PNG would make the PDF many times larger.
+  const type = outputExt(probe.path, 'keep') === 'jpg' ? 'jpg' : 'png'
+  const blob = await canvas.convertToBlob({ type: type === 'jpg' ? 'image/jpeg' : 'image/png', quality: 0.92 })
+  return { bytes: new Uint8Array(await blob.arrayBuffer()), type }
 }
 
 /** Inserts files (PDF pages or images) into a PDF at a page position. */

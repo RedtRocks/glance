@@ -159,6 +159,13 @@ effect(() => {
   }
 })
 
+// Another window changed a setting: follow it, so this one doesn't write the old value back.
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (e) => {
+    if ((e.key === KEY && e.newValue) || (onWeb && e.key === SITE_THEME)) settings.value = withSiteTheme(load())
+  })
+}
+
 // Resolved theme, following the OS unless overridden.
 const media = typeof matchMedia !== 'undefined' ? matchMedia('(prefers-color-scheme: dark)') : null
 const systemDark = signal(media?.matches ?? false)

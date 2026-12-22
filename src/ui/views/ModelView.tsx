@@ -104,6 +104,7 @@ export function ModelView({ doc }: { doc: ModelDoc }) {
         const created = await createViewer(c, bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer, doc.name.peek(), {
           resolve: (rel) => sibling(doc.probe.path, rel),
           dark,
+          bar: document.querySelector('.phone-dock') ? 156 : 72,
           web: {
             allow: allowWeb,
             blocked: (url) => {
