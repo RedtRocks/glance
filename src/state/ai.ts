@@ -58,6 +58,11 @@ export const attachments = signal<Attachment[]>([])
 /** Drawing a rectangle on the document for "Select area". */
 export const selectingArea = signal(false)
 export const welcomed = signal<boolean>(prefs().welcomed ?? false)
+/**
+ * Companies whose agent has opened a chat on this PC, with the models it offered last time.
+ * Their chat shows at once, while the agent connects behind it.
+ */
+export const known = signal<Record<string, { model: ModelOption | null }>>(prefs().known ?? {})
 export const savedChats = signal<Chat[]>(loadChats())
 /**
  * Companies whose own sign-in for their helper app no longer works for personal accounts,
@@ -71,7 +76,7 @@ export const siteView = signal(WEBSITE_FIRST.has(agentId.peek()))
 // ---------------------------------------------------------------------------
 // Preferences and saved chats (on this PC only)
 
-function prefs(): { agent?: string; welcomed?: boolean } {
+function prefs(): { agent?: string; welcomed?: boolean; known?: Record<string, { model: ModelOption | null }> } {
   try {
     return JSON.parse(localStorage.getItem(PREFS) ?? '{}')
   } catch {
@@ -81,7 +86,7 @@ function prefs(): { agent?: string; welcomed?: boolean } {
 
 function savePrefs(): void {
   try {
-    localStorage.setItem(PREFS, JSON.stringify({ agent: agentId.peek(), welcomed: welcomed.peek() }))
+    localStorage.setItem(PREFS, JSON.stringify({ agent: agentId.peek(), welcomed: welcomed.peek(), known: known.peek() }))
   } catch {
     // Storage full or blocked: preferences reset next time.
   }
@@ -154,6 +159,8 @@ interface Link {
 }
 
 const links = new Map<string, Promise<Link>>()
+/** The connections in `links` that are up. */
+const live = new Map<string, Link>()
 const byRun = new Map<number, { out: (line: string) => void; exit: () => void; log: string[] }>()
 let listening: Promise<unknown> | null = null
 /** Updates for a session being reloaded replay the saved chat; they're not shown again. */
@@ -176,9 +183,10 @@ function lastLog(run: number): string {
 }
 
 async function connect(id: string): Promise<Link> {
+  const loading = import('@agentclientprotocol/sdk')
   await listen()
-  const sdk = await import('@agentclientprotocol/sdk')
   const { run, cwd } = await platform.agentStart(id)
+  const sdk = await loading
   const encoder = new TextEncoder()
   const decoder = new TextDecoder()
   let push!: (line: string) => void
@@ -202,8 +210,12 @@ async function connect(id: string): Promise<Link> {
   byRun.set(run, {
     out: (line) => push(line),
     exit: () => {
+      // After a restart, `links` already holds the next connection.
+      if (link.alive) {
+        links.delete(id)
+        live.delete(id)
+      }
       link.alive = false
-      links.delete(id)
       end()
       if (agentId.peek() === id && (status.peek() === 'working' || status.peek() === 'starting')) {
         status.value = 'failed'
@@ -219,6 +231,7 @@ async function connect(id: string): Promise<Link> {
     // i18n-ignore: for the agent, not the user
     clientInfo: { name: 'glance', title: 'Glance', version: (await platform.appVersion()) ?? '0' }
   })
+  if (link.alive) live.set(id, link)
   return link
 }
 
@@ -235,11 +248,33 @@ function link(id: string): Promise<Link> {
 async function restart(id: string): Promise<void> {
   const p = links.get(id)
   links.delete(id)
+  live.delete(id)
   const l = await p?.catch(() => null)
   if (l) {
     l.alive = false
     await platform.agentStop(l.run)
   }
+}
+
+/** A connection nobody has used for this long is closed again. */
+const WARM_FOR = 2 * 60_000
+
+/**
+ * Connects to a company the user seems about to pick, so it's ready when they do. Only one that
+ * worked before: another could start a big download or ask to sign in.
+ */
+export function warm(id: string = agentId.peek()): void {
+  if (!welcomed.peek() || !known.peek()[id] || links.has(id) || (siteView.peek() && id === agentId.peek())) return
+  if (!agents.peek().length) void refreshAgents()
+  const p = link(id)
+  p.then(
+    (l) =>
+      setTimeout(() => {
+        if (live.get(id) === l && !l.sessions.size && ![...starting.keys()].includes(chat.peek().id)) void restart(id)
+      }, WARM_FOR),
+    // Picking the company tries again, and says what's wrong.
+    () => undefined
+  )
 }
 
 /** Requests from the agent: it streams its answer and asks before acting. */
@@ -309,6 +344,7 @@ let workingChat: string | null = null
 export function ensureSession(): Promise<boolean> {
   const c = chat.peek()
   if (status.peek() === 'working' && workingChat === c.id) return Promise.resolve(true)
+  if (status.peek() === 'ready' && c.sessionId && live.get(c.agentId)?.sessions.has(c.sessionId)) return Promise.resolve(true)
   let p = starting.get(c.id)
   if (!p) {
     p = startChat(c).finally(() => starting.delete(c.id))
@@ -321,11 +357,16 @@ async function startChat(c: Chat): Promise<boolean> {
   const id = c.agentId
   status.value = 'starting'
   problem.value = null
+  model.value ??= known.peek()[id]?.model ?? null
+  const preparing = mcpServers()
   let l: Link
   try {
     l = await link(id)
   } catch (e) {
     const text = String(e)
+    if (!agents.peek().length) await refreshAgents()
+    if (chat.peek().id !== c.id) return false
+    model.value = null
     if (text.startsWith('not-installed:')) {
       status.value = 'missing'
       problem.value = { text: t('{agent} needs a free helper app that isn’t on this PC yet.', { agent: agentName(id) }), install: text.slice('not-installed:'.length) || undefined }
@@ -337,7 +378,7 @@ async function startChat(c: Chat): Promise<boolean> {
   }
   if (chat.peek().id !== c.id) return false
   try {
-    const servers = await mcpServers()
+    const servers = await preparing
     const cwd = sessionCwd(l)
     if (c.sessionId && l.sessions.has(c.sessionId)) {
       // Already live: show its models again (switching company cleared them).
@@ -362,10 +403,14 @@ async function startChat(c: Chat): Promise<boolean> {
     if (chat.peek().id !== c.id) return false
     signInMethods.value = []
     status.value = 'ready'
+    known.value = { ...known.peek(), [id]: { model: model.peek() } }
+    savePrefs()
     return true
   } catch (e) {
     if (chat.peek().id !== c.id) return false
+    model.value = null
     if (isAuthRequired(e)) {
+      forget(id)
       signInMethods.value = usableMethods(l.init.authMethods)
       status.value = 'signIn'
       return false
@@ -374,6 +419,13 @@ async function startChat(c: Chat): Promise<boolean> {
     problem.value = { text: t('{agent} couldn’t start a chat: {error}', { agent: agentName(id), error: errorText(e) }) + (lastLog(l.run) ? `\n\n${lastLog(l.run)}` : '') }
     return false
   }
+}
+
+/** Signed out: its next start shows that it's connecting, instead of a chat. */
+function forget(id: string): void {
+  const { [id]: _, ...rest } = known.peek()
+  known.value = rest
+  savePrefs()
 }
 
 /** Chats moved to a new session start by retelling the earlier messages. */
@@ -446,19 +498,40 @@ function retell(parts: Part[]): string {
   return lines.length ? `Earlier in this chat:\n\n${lines.join('\n\n')}` : ''
 }
 
-export async function send(text: string): Promise<void> {
+/** A message is waiting for its chat's session to start. */
+let queued = false
+
+/**
+ * Sends the user's message, showing it at once even while the agent is still connecting.
+ * Resolves to false when it couldn't be sent, so the box can offer the text again.
+ */
+export async function send(text: string): Promise<boolean> {
   text = text.trim()
   const files = attachments.peek()
-  if (!text && !files.length) return
-  if (status.peek() === 'working') return
-  if (!(await ensureSession())) return
-  const l = await link(chat.peek().agentId)
+  if (!text && !files.length) return false
+  if (status.peek() === 'working' || queued) return false
+  const from = chat.peek()
+  const asked: Part = { kind: 'user', text, context: files.map((a) => a.label) }
+  chat.value = { ...from, parts: [...from.parts, asked], updatedAt: Date.now() }
+  attachments.value = []
+  queued = true
+  const ready = await ensureSession().finally(() => (queued = false))
+  if (!ready) {
+    const now = chat.peek()
+    // Moving to another chat drops the message, like stopping an answer does.
+    if (now.id !== from.id) return true
+    chat.value = { ...now, parts: now.parts.filter((p) => p !== asked) }
+    attachments.value = [...files, ...attachments.peek()]
+    return false
+  }
+  const l = await link(from.agentId)
   const c = chat.peek()
   const sessionId = c.sessionId!
-  const first = !c.parts.some((p) => p.kind === 'user')
+  const earlier = c.parts.filter((p) => p !== asked)
+  const first = !earlier.some((p) => p.kind === 'user')
   const blocks: acp.ContentBlock[] = []
   if (first || carryOver.has(c.id)) {
-    const intro = [preamble(docContext(activeDoc.peek())), carryOver.has(c.id) ? retell(c.parts) : ''].filter(Boolean).join('\n\n')
+    const intro = [preamble(docContext(activeDoc.peek())), carryOver.has(c.id) ? retell(earlier) : ''].filter(Boolean).join('\n\n')
     blocks.push({ type: 'text', text: intro })
     carryOver.delete(c.id)
   }
@@ -473,8 +546,6 @@ export async function send(text: string): Promise<void> {
     blocks.push({ type: 'text', text: 'This agent can’t receive images here; use the glance_current_view tool to see the page.' })
   }
   blocks.push({ type: 'text', text: text || 'Please look at what I attached.' })
-  attachments.value = []
-  chat.value = { ...c, parts: [...c.parts, { kind: 'user', text, context: files.map((a) => a.label) }], updatedAt: Date.now() }
   status.value = 'working'
   const mark = changeCount()
   workingChat = c.id
@@ -500,6 +571,7 @@ export async function send(text: string): Promise<void> {
     const done = chat.peek()
     if (done.id === c.id) storeChat({ ...done, updatedAt: Date.now() })
   }
+  return true
 }
 
 /** Keeps or undoes the changes in an edits card, and remembers which. */
@@ -539,9 +611,14 @@ export async function stop(): Promise<void> {
 }
 
 export async function chooseModel(value: string): Promise<void> {
+  if (!model.peek()) return
+  model.value = { ...model.peek()!, current: value }
+  const picked = chat.peek().id
+  // Still connecting: the models shown are last time's, so check this one is still offered.
+  if (!(await ensureSession()) || chat.peek().id !== picked) return
   const c = chat.peek()
   const m = model.peek()
-  if (!m || !c.sessionId) return
+  if (!m || !c.sessionId || !m.choices.some((x) => x.value === value)) return
   model.value = { ...m, current: value }
   try {
     const l = await link(c.agentId)

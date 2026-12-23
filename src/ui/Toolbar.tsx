@@ -4,6 +4,7 @@ import { settings } from '../state/settings'
 import { isEnabled, runCommand, keysFor } from '../state/commands'
 import { displayCombo } from '../core/shortcuts'
 import { parsePageInput, showPageButtons, showPageNumberField } from '../core/pageControls'
+import { warm } from '../state/ai'
 import { aiOpen, findFocus, findOpen, findQuery, contextMenu, menuOpen, sidebarVisible } from '../state/ui'
 import { commandItems } from './documentMenu'
 import * as platform from '../platform'
@@ -35,9 +36,10 @@ function tip(label: string, command?: string): string {
   return k ? t('{label} ({shortcut})', { label, shortcut: displayCombo(k) }) : label
 }
 
-function Btn({ icon, label, command, onClick, pressed, extra = '' }: { icon: IconName; label: string; command?: string; onClick?: () => void; pressed?: boolean; extra?: string }) {
+function Btn({ icon, label, command, onClick, pressed, extra = '', onHover }: { icon: IconName; label: string; command?: string; onClick?: () => void; pressed?: boolean; extra?: string; onHover?: () => void }) {
   return (
     <button
+      onPointerEnter={onHover}
       class={`tb-button ${extra} ${pressed ? 'pressed' : ''}`}
       title={tip(label, command)}
       aria-label={label}
@@ -297,7 +299,7 @@ export const TOOLBAR_ITEMS: ToolbarItem[] = [
     id: 'askAi',
     label: msg('Ask AI'),
     applies: (c) => isShown(c) && platform.isTauri,
-    render: () => <Btn icon="sparkleFilled" label={t('Ask AI')} command="view.askAi" pressed={aiOpen.value} extra="ai-button" />
+    render: () => <Btn icon="sparkleFilled" label={t('Ask AI')} command="view.askAi" pressed={aiOpen.value} extra="ai-button" onHover={() => warm()} />
   },
   { id: 'search', label: msg('Search'), applies: (c) => canFind(c.doc), render: (c) => <SearchField doc={c.doc!} /> },
   { id: 'overflow', label: msg('More'), applies: () => true, render: () => <Overflow /> }

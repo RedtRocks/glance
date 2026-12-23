@@ -369,7 +369,8 @@ fn bridge(d: Option<&Dirs>) -> Result<Bridge, String> {
     bridge_command(crate::store_package_now(), d)
 }
 
-#[tauri::command]
+// async: it reads every AI app's settings, which would hold up the window.
+#[tauri::command(async)]
 pub fn ai_apps() -> Overview {
     let d = Dirs::current();
     let (command, args, problem) = match bridge(d.as_ref()) {

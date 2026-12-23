@@ -370,6 +370,8 @@ function Companies({ onDone, onKey }: { onDone: () => void; onKey: () => void })
             role="option"
             aria-selected={a.id === current}
             class="ai-company-main"
+            onPointerEnter={() => ai.warm(a.id)}
+            onFocus={() => ai.warm(a.id)}
             onClick={() => {
               ai.chooseAgent(a.id)
               onDone()
@@ -445,6 +447,13 @@ function StatusCard() {
   const agent = ai.chat.value.agentId
   const name = ai.agentName(agent)
   const problem = ai.problem.value
+  if (status === 'starting' && (ai.known.value[agent] || ai.chat.value.parts.length))
+    return (
+      <p class="ai-thinking muted" role="status">
+        <span class="spinner" aria-hidden="true" />
+        {t('Connecting to {agent}…', { agent: name })}
+      </p>
+    )
   if (status === 'starting')
     return (
       <div class="ai-card">
@@ -546,7 +555,12 @@ function Composer({ doc }: { doc: Doc }) {
     if (working || (!value.trim() && !ai.attachments.peek().length)) return
     setText('')
     latest.current = ''
-    void ai.send(value)
+    // Not sent (sign-in needed, or it couldn't start): give the text back.
+    void ai.send(value).then((sent) => {
+      if (sent || latest.current) return
+      latest.current = value
+      setText(value)
+    })
   }
   const mic = (): void => {
     if (listening) {
@@ -788,9 +802,8 @@ export function AiSidebar({ doc }: { doc: Doc }) {
   const site = ai.siteView.value && !!ai.agents.value.find((a) => a.id === c.agentId)?.website && view === 'chat'
 
   useEffect(() => {
-    void ai.refreshAgents().then(() => {
-      if (ai.welcomed.peek() && ai.status.peek() === 'idle' && !(ai.siteView.peek() && ai.WEBSITE_FIRST.has(ai.chat.peek().agentId))) void ai.ensureSession()
-    })
+    void ai.refreshAgents()
+    if (ai.welcomed.peek() && ai.status.peek() === 'idle' && !(ai.siteView.peek() && ai.WEBSITE_FIRST.has(ai.chat.peek().agentId))) void ai.ensureSession()
   }, [])
   useEffect(() => {
     if (welcomed && ai.status.peek() === 'idle') setView('companies')
@@ -872,7 +885,7 @@ export function AiSidebar({ doc }: { doc: Doc }) {
           <History onDone={() => setView('chat')} />
         ) : (
           <>
-            {!c.parts.length && ai.status.value === 'ready' && (
+            {!c.parts.length && (ai.status.value === 'ready' || (ai.status.value === 'starting' && ai.known.value[c.agentId])) && (
               <div class="ai-empty">
                 <p>{t('Ask {agent} about {file}, or tell it what to change. Type, or tap the mic and talk.', { agent: agent?.name ?? c.agentId, file: doc.name.value })}</p>
                 {(doc.kind === 'pdf' || doc.kind === 'image') && (

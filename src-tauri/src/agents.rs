@@ -14,8 +14,10 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Mutex;
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, State};
 
+mod npm;
 mod secrets;
 
 /// One way to start an agent: a program and its arguments.
@@ -296,7 +298,8 @@ fn shown(l: &Launch) -> String {
         .join(" ")
 }
 
-#[tauri::command]
+// async: looking for the programs along PATH would hold up the window.
+#[tauri::command(async)]
 pub fn agents_list(app: AppHandle) -> Vec<AgentInfo> {
     all_agents(&app)
         .into_iter()
@@ -399,6 +402,9 @@ struct Run {
     /// reading would otherwise block the caller, and `agent_send` runs on the UI thread, so the
     /// whole window froze and Glance had to be ended in Task Manager.
     input: std::sync::mpsc::Sender<String>,
+    /// Glance's copy of the agent's package, if it runs from one, and when it started.
+    store: Option<npm::Store>,
+    started: Instant,
     #[cfg(windows)]
     job: job::Job,
 }
@@ -440,7 +446,17 @@ pub struct Started {
     cwd: String,
 }
 
-/// The program and arguments that start `agent`, downloading Antigravity the first time.
+/// Glance's copy of the package `agent` would run through npx, if it's one of those. A custom
+/// agent runs exactly the command the user confirmed. In Flatpak, Node.js is outside the sandbox.
+fn npm_store(app: &AppHandle, agent: &Agent, l: &Launch) -> Option<npm::Store> {
+    if (agent.custom && agent.api.is_none()) || crate::flatpak_id().is_some() {
+        return None;
+    }
+    let root = app.path().app_local_data_dir().ok()?.join("agents").join("npm");
+    npm::package(l).map(|(package, _)| npm::Store::new(&root, package))
+}
+
+/// The program and arguments that start `agent`, downloading what it needs the first time.
 async fn program_for(app: &AppHandle, agent: &Agent) -> Result<(PathBuf, Launch), String> {
     if agent.id == antigravity::AGENT && antigravity::available() {
         let a = app.clone();
@@ -451,7 +467,16 @@ async fn program_for(app: &AppHandle, agent: &Agent) -> Result<(PathBuf, Launch)
             Err(e) => return pick(agent).ok_or_else(|| format!("couldn’t download Google Antigravity: {e}")),
         }
     }
-    pick(agent).ok_or_else(|| format!("not-installed:{}", agent.install.clone().unwrap_or_default()))
+    let (program, l) = pick(agent).ok_or_else(|| format!("not-installed:{}", agent.install.clone().unwrap_or_default()))?;
+    if let Some(store) = npm_store(app, agent, &l) {
+        let args = npm::package(&l).map(|(_, rest)| rest.to_vec()).unwrap_or_default();
+        let own = tauri::async_runtime::spawn_blocking(move || store.ensure(&args)).await.map_err(|e| e.to_string())?;
+        // If installing fails, npx may still work (or say why).
+        if let Ok(l) = own {
+            return Ok((PathBuf::from(&l.program), l));
+        }
+    }
+    Ok((program, l))
 }
 
 #[tauri::command]
@@ -492,6 +517,10 @@ pub async fn agent_start(app: AppHandle, state: State<'_, Agents>, id: String) -
     let input = writer(child.stdin.take().ok_or("no stdin")?);
     let stdout = child.stdout.take().ok_or("no stdout")?;
     let stderr = child.stderr.take().ok_or("no stderr")?;
+    let store = || pick(&agent).and_then(|(_, picked)| npm_store(&app, &agent, &picked)).filter(|_| l.program != "npx");
+    if let Some(s) = store() {
+        std::thread::spawn(move || s.refresh());
+    }
     let run = state.next.fetch_add(1, Ordering::Relaxed) + 1;
     pump(app.clone(), stdout, run, false);
     pump(app.clone(), stderr, run, true);
@@ -500,6 +529,8 @@ pub async fn agent_start(app: AppHandle, state: State<'_, Agents>, id: String) -
         Run {
             child,
             input,
+            store: store(),
+            started: Instant::now(),
             #[cfg(windows)]
             job,
         },
@@ -519,7 +550,15 @@ fn pump(app: AppHandle, out: impl Read + Send + 'static, run: u32, log: bool) {
         }
         // Output closed: the program has ended (or is about to).
         let state = app.state::<Agents>();
-        let code = state.runs.lock().unwrap().remove(&run).and_then(|mut r| r.child.wait().ok()).and_then(|s| s.code());
+        let ended = state.runs.lock().unwrap().remove(&run);
+        let code = ended.and_then(|mut r| {
+            let code = r.child.wait().ok()?.code();
+            // Failing right away can mean a damaged copy; "Try again" then installs it afresh.
+            if code.is_some_and(|c| c != 0) && r.started.elapsed() < Duration::from_secs(10) {
+                r.store.iter().for_each(npm::Store::forget);
+            }
+            code
+        });
         let _ = app.emit_to("main", "agent", Event::Exit { run, code });
     });
 }
