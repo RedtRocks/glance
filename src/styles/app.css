@@ -130,6 +130,26 @@ select optgroup {
   overflow-x: auto;
   scrollbar-width: none;
 }
+/* The tabs scroll by themselves, so Open and Collapse stay in view beside them. The padding
+   leaves room for a tab's focus ring. */
+.tab-list {
+  display: flex;
+  gap: 2px;
+  min-width: 0;
+  margin: -4px;
+  padding: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tabstrip.vertical .tab-list {
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+}
+.tab-new {
+  flex: none;
+}
 .tab {
   display: flex;
   align-items: center;
@@ -235,8 +255,7 @@ select optgroup {
   gap: 2px;
   width: 200px;
   padding: 8px;
-  overflow-x: hidden;
-  overflow-y: auto;
+  overflow: hidden;
   background: var(--chrome);
   border-right: 1px solid var(--stroke);
 }
@@ -388,6 +407,11 @@ select optgroup {
   left: calc(100% + 2px);
   min-width: 200px;
 }
+.submenu.fixed {
+  position: fixed;
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+}
 .menu-heading {
   padding: 6px 10px 2px 36px;
   font-size: 12px;
@@ -510,6 +534,8 @@ select optgroup {
   gap: 2px;
 }
 .tb-button {
+  /* Room beside a 20px icon in a plain button, so icons line up in buttons with an arrow. */
+  --tb-pad: 8px;
   display: inline-grid;
   place-items: center;
   width: 36px;
@@ -563,6 +589,7 @@ select optgroup {
   font-size: 12px;
 }
 .page-field input,
+.straighten-angle input,
 .search-field,
 .field input,
 .field select {
@@ -580,6 +607,7 @@ select optgroup {
   font-variant-numeric: tabular-nums;
 }
 .page-field input:focus,
+.straighten-angle input:focus,
 .search-field:focus-within,
 .field input:focus,
 .field select:focus {
@@ -601,7 +629,11 @@ select optgroup {
 }
 /* In a narrow window the search box gives up width before More is pushed out of view. */
 .tb-item.tb-search {
-  min-width: 44px;
+  min-width: 100px;
+}
+/* A search needs room for its text, the count and the arrows; CommandBar makes a second line. */
+.tb-item.tb-search:has(.search-step) {
+  min-width: 232px;
 }
 .tb-search .search-field {
   max-width: calc(100% - 6px);
@@ -696,7 +728,7 @@ select optgroup {
 .sidebar-resizer {
   position: absolute;
   top: 0;
-  right: -3px;
+  right: 0;
   width: 6px;
   height: 100%;
   cursor: col-resize;
@@ -1058,6 +1090,7 @@ body,
 .notice p,
 .welcome p {
   margin: 0;
+  text-wrap: balance;
   max-width: 520px;
   color: var(--text-2);
 }
@@ -1232,6 +1265,7 @@ body,
   display: flex;
   flex-direction: column;
   gap: 16px;
+  text-wrap: pretty;
 }
 .modal-footer {
   display: flex;
@@ -1334,7 +1368,7 @@ body,
   font: inherit;
 }
 .shortcut-key {
-  height: 28px;
+  min-height: 28px;
   border: 1px solid var(--stroke);
   border-radius: var(--radius);
   background: var(--control);
@@ -1707,7 +1741,8 @@ body,
 }
 .tb-button.with-chevron {
   width: auto;
-  padding: 0 4px 0 8px;
+  min-width: 0;
+  padding: 0 6px 0 var(--tb-pad);
   gap: 2px;
   display: inline-flex;
   align-items: center;
@@ -1717,22 +1752,20 @@ body,
 }
 /* Dropdown half of a split button: hugs the button before it. */
 .tb-button.with-chevron.split-chevron {
-  min-width: 0;
-  padding: 0 2px;
+  justify-content: center;
+  width: 20px;
+  padding: 0;
   margin-left: -2px;
-}
-.split-chevron .chevron {
-  margin-left: 0;
 }
 .chevron {
   display: inline-grid;
   place-items: center;
-  margin-left: 2px;
   color: var(--text-2);
 }
+/* Under the icon, whichever side has the arrow. */
 .swatch-bar {
   position: absolute;
-  left: 9px;
+  left: calc(var(--tb-pad) + 1px);
   bottom: 4px;
   width: 18px;
   height: 3px;
@@ -1745,7 +1778,7 @@ body,
   left: 0;
   z-index: 60;
   padding: 8px;
-  min-width: 180px;
+  min-width: 184px;
   background: var(--flyout);
   border: 1px solid var(--stroke);
   border-radius: var(--radius-lg);
@@ -1764,6 +1797,7 @@ body,
 .swatches {
   display: grid;
   grid-template-columns: repeat(5, 28px);
+  justify-content: space-between;
   gap: 6px;
 }
 .swatch {
@@ -1810,7 +1844,7 @@ body,
 }
 .width-item {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: 1fr minmax(38px, auto);
   align-items: center;
   gap: 12px;
   height: 30px;
@@ -1822,6 +1856,9 @@ body,
 .width-item:hover,
 .width-item.selected {
   background: var(--subtle-hover);
+}
+.width-item small {
+  text-align: right;
 }
 .width-item span {
   display: block;
@@ -2662,10 +2699,12 @@ input[type='range'] {
   color: var(--text-2);
 }
 .inspector-row dd {
+  display: -webkit-box;
   margin: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
   user-select: text;
 }
 .inspector .coords {
@@ -2903,6 +2942,19 @@ input[type='range'] {
   font-size: 12px;
   white-space: nowrap;
 }
+/* A phone's width only fits the buttons; the counts go above them. */
+@media (max-width: 700px) {
+  .model-controls {
+    padding-right: 4px;
+  }
+  .model-stats {
+    position: absolute;
+    bottom: calc(100% + 8px);
+    left: 50%;
+    margin: 0;
+    translate: -50% 0;
+  }
+}
 
 /* Collage */
 .collage {
@@ -3043,6 +3095,13 @@ input[type='range'] {
   flex: 1;
   min-width: 0;
 }
+/* Page numbers go in the middle field, so it gets the room to show them whole. */
+.stamp-row > input {
+  padding: 0 8px;
+}
+.stamp-row > input:nth-child(2):not(:last-child) {
+  flex-grow: 2.4;
+}
 .stamp-row > .field select,
 .stamp-row > .field input:not([type='color']) {
   width: 100%;
@@ -3164,8 +3223,10 @@ input[type='range'] {
   gap: 2px;
 }
 .straighten-angle input {
-  width: 64px;
+  width: 68px;
+  color: var(--text);
   text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 .straighten-bar .toggle-switch {
   gap: 8px;

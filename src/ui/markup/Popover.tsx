@@ -2,6 +2,13 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import type { ComponentChildren } from 'preact'
 import { Icon } from '../Icon'
 import type { IconName } from '../icons'
+import { useInWindow } from '../useInWindow'
+
+function Flyout({ children }: { children: ComponentChildren }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useInWindow(ref)
+  return <div class="flyout" ref={ref}>{children}</div>
+}
 
 /**
  * Toolbar button with a Fluent flyout underneath. Without an icon it is just the chevron,
@@ -34,7 +41,7 @@ export function Popover({ icon, label, pressed, children, swatch }: { icon?: Ico
           <Icon name="chevronSmall" size={12} />
         </span>
       </button>
-      {open && <div class="flyout">{children(() => setOpen(false))}</div>}
+      {open && <Flyout>{children(() => setOpen(false))}</Flyout>}
     </div>
   )
 }

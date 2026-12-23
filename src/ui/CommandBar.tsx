@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { activeId } from '../state/documents'
+import { findQuery } from '../state/ui'
 import { MenuBar } from './MenuBar'
 import { Toolbar } from './Toolbar'
 
@@ -24,6 +25,7 @@ export function CommandBar() {
   const [wrapped, setWrapped] = useState(false)
   // The bar width that fits everything on one line, learned when it last overran.
   const need = useRef(0)
+  const [tries, setTries] = useState(0)
 
   useLayoutEffect(() => {
     const bar = ref.current
@@ -51,11 +53,13 @@ export function CommandBar() {
     }
   }, [])
 
-  // Another file has other buttons: try one line again and let the check decide.
+  // Another file has other buttons, and the search box grows while it holds a search: try one
+  // line again and let the check decide.
   useLayoutEffect(() => {
     need.current = 0
     setWrapped(false)
-  }, [activeId.value])
+    setTries((n) => n + 1)
+  }, [activeId.value, !!findQuery.value])
   useLayoutEffect(() => {
     const bar = ref.current
     if (!bar || wrapped) return
@@ -64,7 +68,7 @@ export function CommandBar() {
       need.current = bar.clientWidth + over
       setWrapped(true)
     }
-  }, [wrapped])
+  }, [wrapped, tries])
 
   return (
     <div ref={ref} class={`commandbar ${wrapped ? 'wrapped' : ''}`}>
