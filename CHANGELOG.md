@@ -6,6 +6,7 @@ What changed in each version of Glance, newest first. Downloads for every versio
 
 ## New in 0.7.1
 
+- **Glance no longer freezes after AI use.** Sending a big answer, such as a page image, to an AI app that had stopped reading, or a long message to an Ask AI agent that was busy, could freeze Glance until you ended it in Task Manager. Glance now keeps working and gives up on that app instead. A file you open while Glance is still starting, or after you closed the main window but kept another Glance window open, now opens instead of being lost.
 - **Your edits are always kept.** With autosave on, rotating pages, adding markup or changing a photo and then closing the tab could lose the change without a question. Every edit now counts as unsaved until it is in the file, and that includes pages from a scanner and images pasted from the clipboard.
 - **Password-protected PDFs can be edited.** A PDF that needs a password to open can now be marked up, rotated and saved, and it keeps its password. If the author locked a PDF against changes, Glance says so and **Unlock Editing** asks for the author's password; before, saving such a file could damage it. **File → Remove Password** takes the protection off.
 - **You hear about it when something goes wrong.** If a file can't be saved, because it is read-only, open in another app or the disk is full, Glance says why and offers to save a copy. Other commands that fail say so too.

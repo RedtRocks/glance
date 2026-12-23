@@ -398,7 +398,10 @@ pub fn agent_remove(app: AppHandle, id: String) -> Result<(), String> {
 
 struct Run {
     child: Child,
-    stdin: ChildStdin,
+    /// Lines for the agent's stdin, written by a thread of their own: a busy agent that stops
+    /// reading would otherwise block the caller, and `agent_send` runs on the UI thread, so the
+    /// whole window froze and Glance had to be ended in Task Manager.
+    input: std::sync::mpsc::Sender<String>,
     /// Glance's copy of the agent's package, if it runs from one, and when it started.
     store: Option<npm::Store>,
     started: Instant,
@@ -511,7 +514,7 @@ pub async fn agent_start(app: AppHandle, state: State<'_, Agents>, id: String) -
     let mut child = cmd.spawn().map_err(|e| format!("couldn’t start {}: {e}", agent.name))?;
     #[cfg(windows)]
     let job = job::Job::new_for(&child)?;
-    let stdin = child.stdin.take().ok_or("no stdin")?;
+    let input = writer(child.stdin.take().ok_or("no stdin")?);
     let stdout = child.stdout.take().ok_or("no stdout")?;
     let stderr = child.stderr.take().ok_or("no stderr")?;
     let store = || pick(&agent).and_then(|(_, picked)| npm_store(&app, &agent, &picked)).filter(|_| l.program != "npx");
@@ -525,7 +528,7 @@ pub async fn agent_start(app: AppHandle, state: State<'_, Agents>, id: String) -
         run,
         Run {
             child,
-            stdin,
+            input,
             store: store(),
             started: Instant::now(),
             #[cfg(windows)]
@@ -562,9 +565,22 @@ fn pump(app: AppHandle, out: impl Read + Send + 'static, run: u32, log: bool) {
 
 #[tauri::command]
 pub fn agent_send(state: State<'_, Agents>, run: u32, data: String) -> Result<(), String> {
-    let mut runs = state.runs.lock().unwrap();
-    let r = runs.get_mut(&run).ok_or("the agent has stopped")?;
-    r.stdin.write_all(data.as_bytes()).and_then(|_| r.stdin.flush()).map_err(|e| e.to_string())
+    let runs = state.runs.lock().unwrap();
+    let r = runs.get(&run).ok_or("the agent has stopped")?;
+    r.input.send(data).map_err(|_| "the agent has stopped".to_string())
+}
+
+/// Feeds `stdin` from a channel on its own thread, until the channel or the pipe closes.
+fn writer(mut stdin: ChildStdin) -> std::sync::mpsc::Sender<String> {
+    let (tx, rx) = std::sync::mpsc::channel::<String>();
+    std::thread::spawn(move || {
+        for data in rx {
+            if stdin.write_all(data.as_bytes()).and_then(|_| stdin.flush()).is_err() {
+                break;
+            }
+        }
+    });
+    tx
 }
 
 fn stop(mut r: Run) {
