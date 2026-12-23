@@ -383,7 +383,11 @@ export async function openNewWindow(paths: string[]): Promise<void> {
 export async function onOpenFiles(cb: (paths: string[]) => void): Promise<() => void> {
   if (!isTauri) return () => {}
   const { listen } = await import('@tauri-apps/api/event')
-  return listen<string[]>('open-files', (e) => cb(e.payload))
+  const unlisten = await listen<string[]>('open-files', (e) => cb(e.payload))
+  // Launches that arrived while this window was still starting.
+  const early = await invoke<string[]>('take_open_files')
+  if (early.length) cb(early)
+  return unlisten
 }
 
 /**
