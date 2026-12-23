@@ -81,6 +81,7 @@ To add an OS feature: write the Rust command, register it in `generate_handler!`
 | `src/shell.rs`, `explorer.rs` | Default apps, Open With, Explorer integration ([ADR 0009](adr/0009-windows-shell-integration.md)) |
 | `src/mcp/` | AI apps: the loopback listener `glance-mcp` connects to, and Settings → AI apps |
 | `src/agents.rs`, `website.rs` | Ask AI sidebar: starting the AI companies' agents (Agent Client Protocol) and showing their websites |
+| `src/agents/npm.rs` | Glance's own copy of the agents that are npm packages: installed once, started directly, updated in the background |
 | `src/speech.rs`, `scan.rs`, `fonts.rs` | Voice input, scanners, installed fonts |
 | `mcp-bridge/` | `glance-mcp`, a small binary AI apps launch; it relays MCP messages to Glance |
 | `thumbnailer/` | The Explorer thumbnail handler DLL for formats Windows can't preview |
