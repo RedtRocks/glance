@@ -1,0 +1,16 @@
+name: Temporary agent start timing
+on:
+  push:
+    branches: [claude/project-thread-v03x5g]
+permissions:
+  contents: read
+jobs:
+  time:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node .github/tmp-bench.mjs
