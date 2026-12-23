@@ -31,9 +31,20 @@ pub enum Event {
     Closed { conn: u64 },
 }
 
+/// One AI app's connection. Answers go through `out` to a writer thread: `mcp_send` runs on
+/// the UI thread, and a direct write to an AI app that stopped reading (a big page image
+/// fills the socket) used to block it for good, freezing Glance until it was ended in Task
+/// Manager.
+struct Conn {
+    out: std::sync::mpsc::Sender<String>,
+}
+
+/// How long one answer may take to reach an AI app before Glance gives up on that app.
+const WRITE_TIMEOUT: Duration = Duration::from_secs(30);
+
 #[derive(Default)]
 pub struct Hub {
-    conns: Mutex<HashMap<u64, TcpStream>>,
+    conns: Mutex<HashMap<u64, Conn>>,
     /// Events that arrived before the main window started listening.
     pending: Mutex<Vec<Event>>,
     listening: AtomicBool,
@@ -132,7 +143,19 @@ fn serve(app: AppHandle, stream: TcpStream, token: &str) {
     let _ = writer.set_nodelay(true);
     let hub = app.state::<Hub>();
     let conn = hub.next.fetch_add(1, Ordering::SeqCst) + 1;
-    hub.conns.lock().unwrap().insert(conn, writer);
+    let (out, lines) = std::sync::mpsc::channel::<String>();
+    let _ = writer.set_write_timeout(Some(WRITE_TIMEOUT));
+    std::thread::spawn(move || {
+        let mut w = &writer;
+        for line in lines {
+            if w.write_all(line.as_bytes()).is_err() {
+                // Ends the read loop below too, which cleans up and may quit a hidden Glance.
+                let _ = writer.shutdown(std::net::Shutdown::Both);
+                break;
+            }
+        }
+    });
+    hub.conns.lock().unwrap().insert(conn, Conn { out });
     let mut line = String::new();
     loop {
         line.clear();
@@ -179,11 +202,10 @@ pub fn mcp_take(window: tauri::Window, hub: tauri::State<'_, Hub>) -> Vec<Event>
 #[tauri::command]
 pub fn mcp_send(conn: u64, message: String, hub: tauri::State<'_, Hub>) -> Result<(), String> {
     let conns = hub.conns.lock().unwrap();
-    let Some(stream) = conns.get(&conn) else { return Err("the AI app disconnected".into()) };
-    let mut w = stream;
+    let Some(c) = conns.get(&conn) else { return Err("the AI app disconnected".into()) };
     // JSON never needs a raw newline; one would split the message in two.
     let line = format!("{}\n", message.replace(['\r', '\n'], " "));
-    w.write_all(line.as_bytes()).map_err(|e| e.to_string())
+    c.out.send(line).map_err(|_| "the AI app disconnected".into())
 }
 
 /// Whether this launch came from an AI app (the window stays hidden until needed).

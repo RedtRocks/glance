@@ -103,6 +103,49 @@ fn apply_backdrop(window: &tauri::Window) {
     let _ = window.set_background_color(Some(tauri::window::Color(32, 32, 32, 255)));
 }
 
+/// Files from later launches, held until the main window listens for them: a launch that
+/// arrives while Glance is still starting (often right after an AI app started it) was lost.
+#[derive(Default)]
+struct Forwarded {
+    pending: Vec<String>,
+    listening: bool,
+}
+
+#[derive(Default)]
+struct Launches(std::sync::Mutex<Forwarded>);
+
+/// Hands a later launch's files to a window. Only the main window opens them (every window
+/// listens for the event); when the main window is closed but a document window is still
+/// open, that one takes them, so the launch never vanishes into a window that's gone.
+fn forward_files(app: &tauri::AppHandle, files: Vec<String>) {
+    if app.get_window("main").is_some() {
+        let launches = app.state::<Launches>();
+        let mut f = launches.0.lock().unwrap();
+        if !f.listening {
+            f.pending.extend(files);
+            return;
+        }
+        drop(f);
+        let _ = app.emit_to("main", "open-files", files);
+    } else if let Some((label, win)) = app.webview_windows().into_iter().next() {
+        let _ = win.unminimize();
+        let _ = win.show();
+        let _ = win.set_focus();
+        let _ = app.emit_to(label.as_str(), "open-files", files);
+    }
+}
+
+/// The main window listens for "open-files": returns launches that came before.
+#[tauri::command]
+fn take_open_files(window: tauri::Window, launches: tauri::State<'_, Launches>) -> Vec<String> {
+    if window.label() != "main" {
+        return Vec::new();
+    }
+    let mut f = launches.0.lock().unwrap();
+    f.listening = true;
+    std::mem::take(&mut f.pending)
+}
+
 pub fn run() {
     // Flatpak's /tmp is private to the sandbox. Files Glance drags out or hands to other apps
     // must sit where the host sees the same path: the app's cache folder under ~/.var/app.
@@ -129,8 +172,7 @@ pub fn run() {
             if let Some(action) = action {
                 explorer::enqueue(app, action, files);
             } else if !files.is_empty() {
-                // Only the main window opens them (every window listens for the event).
-                let _ = app.emit_to("main", "open-files", files);
+                forward_files(app, files);
             }
         }))
         .plugin(tauri_plugin_dialog::init())
@@ -145,6 +187,7 @@ pub fn run() {
         })
         .manage(files::OpenFiles::default())
         .manage(explorer::Queue::default())
+        .manage(Launches::default())
         .manage(mcp::Hub::default())
         .manage(agents::Agents::default())
         .on_window_event(|window, event| {
@@ -180,6 +223,7 @@ pub fn run() {
             commands::convert_postscript,
             commands::initial_files,
             explorer::take_shell_requests,
+            take_open_files,
             explorer::unique_path,
             commands::log_frontend,
             signatures::signatures_list,
