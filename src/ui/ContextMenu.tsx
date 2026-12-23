@@ -13,7 +13,7 @@ export function ContextMenu() {
     setSub(null)
     if (!menu || !ref.current) return setPos(null)
     const r = ref.current.getBoundingClientRect()
-    setPos({ x: Math.min(menu.x, innerWidth - r.width - 4), y: Math.min(menu.y, innerHeight - r.height - 4) })
+    setPos({ x: Math.max(4, Math.min(menu.x, innerWidth - r.width - 4)), y: Math.max(4, Math.min(menu.y, innerHeight - r.height - 4)) })
     ref.current.querySelector<HTMLElement>('button:not(:disabled)')?.focus()
   }, [menu])
 

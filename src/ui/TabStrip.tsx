@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'preact/hooks'
 import { activeId, docs, moveDoc, type Doc } from '../state/documents'
 import { contextMenu } from '../state/ui'
 import { closeDoc, openWithDialog } from '../state/actions'
@@ -96,6 +97,11 @@ function tabKey(e: KeyboardEvent, doc: Doc): void {
  */
 export function TabStrip({ vertical = false }: { vertical?: boolean }) {
   const list = docs.value
+  const strip = useRef<HTMLDivElement>(null)
+  // More tabs than fit scroll; the open one is always in view.
+  useLayoutEffect(() => {
+    strip.current?.querySelector('.tab.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [activeId.value, list.length])
   const collapsed = settings.value.tabsCollapsed
   const toggle = (
     <button
@@ -117,8 +123,6 @@ export function TabStrip({ vertical = false }: { vertical?: boolean }) {
   return (
     <div
       class={`tabstrip ${vertical ? 'vertical' : ''} ${collapsed ? 'collapsed' : ''}`}
-      role="tablist"
-      aria-orientation={vertical ? 'vertical' : 'horizontal'}
     >
       {vertical && (
         <div class="tab-head">
@@ -126,50 +130,60 @@ export function TabStrip({ vertical = false }: { vertical?: boolean }) {
           {newTab}
         </div>
       )}
-      {list.map((doc) => {
-        const active = doc.id === activeId.value
-        return (
-          <div
-            key={doc.id}
-            role="tab"
-            aria-selected={active}
-            tabIndex={active ? 0 : -1}
-            onKeyDown={(e) => tabKey(e, doc)}
-            data-tab-id={doc.id}
-            class={`tab ${active ? 'active' : ''} ${dropTabId.value === doc.id ? 'drop-target' : ''}`}
-            title={doc.path.value ?? doc.name.value}
-            onPointerDown={(e) => {
-              if (e.button === 1) {
+      <div
+        ref={strip}
+        class="tab-list"
+        role="tablist"
+        aria-orientation={vertical ? 'vertical' : 'horizontal'}
+        onWheel={(e) => {
+          if (!vertical && !e.deltaX && !e.ctrlKey) e.currentTarget.scrollLeft += e.deltaY
+        }}
+      >
+        {list.map((doc) => {
+          const active = doc.id === activeId.value
+          return (
+            <div
+              key={doc.id}
+              role="tab"
+              aria-selected={active}
+              tabIndex={active ? 0 : -1}
+              onKeyDown={(e) => tabKey(e, doc)}
+              data-tab-id={doc.id}
+              class={`tab ${active ? 'active' : ''} ${dropTabId.value === doc.id ? 'drop-target' : ''}`}
+              title={doc.path.value ?? doc.name.value}
+              onPointerDown={(e) => {
+                if (e.button === 1) {
+                  e.preventDefault()
+                  void closeDoc(doc)
+                } else if (e.button === 0) {
+                  activeId.value = doc.id
+                  dragTab(e, doc, vertical)
+                }
+              }}
+              onContextMenu={(e) => {
                 e.preventDefault()
-                void closeDoc(doc)
-              } else if (e.button === 0) {
-                activeId.value = doc.id
-                dragTab(e, doc, vertical)
-              }
-            }}
-            onContextMenu={(e) => {
-              e.preventDefault()
-              const r = e.currentTarget.getBoundingClientRect()
-              // The Menu key sends no position.
-              const pointer = e.clientX || e.clientY
-              tabMenu(doc, pointer ? e.clientX : r.left + 12, pointer ? e.clientY : r.bottom)
-            }}
-          >
-            <KindIcon name={doc.path.value ?? doc.name.value} />
-            <span class="tab-title">{doc.name.value}</span>
-            {doc.dirty.value && <span class="tab-dirty" aria-label={t('Edited')}>•</span>}
-            <button
-              class="tab-close"
-              tabIndex={-1}
-              aria-label={t('Close {name}', { name: doc.name.value })}
-              onPointerDown={(e) => e.stopPropagation()}
-              onClick={() => void closeDoc(doc)}
+                const r = e.currentTarget.getBoundingClientRect()
+                // The Menu key sends no position.
+                const pointer = e.clientX || e.clientY
+                tabMenu(doc, pointer ? e.clientX : r.left + 12, pointer ? e.clientY : r.bottom)
+              }}
             >
-              <Icon name="close" size={16} />
-            </button>
-          </div>
-        )
-      })}
+              <KindIcon name={doc.path.value ?? doc.name.value} />
+              <span class="tab-title">{doc.name.value}</span>
+              {doc.dirty.value && <span class="tab-dirty" aria-label={t('Edited')}>•</span>}
+              <button
+                class="tab-close"
+                tabIndex={-1}
+                aria-label={t('Close {name}', { name: doc.name.value })}
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={() => void closeDoc(doc)}
+              >
+                <Icon name="close" size={16} />
+              </button>
+            </div>
+          )
+        })}
+      </div>
       {!vertical && newTab}
       {!vertical && <span class="tab-spacer" />}
       {!vertical && toggle}

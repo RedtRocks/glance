@@ -245,6 +245,9 @@
   border-radius: 9999px;
   background: var(--subtle);
 }
+:root[data-look='wollo'] .tab-list {
+  gap: 4px;
+}
 :root[data-look='wollo'] .chrome > .tabstrip .tab.active {
   background: var(--bg-solid);
 }
@@ -314,6 +317,10 @@
   border-radius: 9999px;
   color: var(--text-2);
 }
+/* Tabs keep enough of their name to tell them apart; past that the bar scrolls. */
+:root[data-look='wollo'] .tabstrip:not(.vertical, .collapsed) .tab {
+  min-width: 136px;
+}
 :root[data-look='wollo'] .tab.active {
   background: var(--bg-solid);
   color: var(--ink);
@@ -344,10 +351,20 @@
   border-radius: 9999px;
 }
 :root[data-look='wollo'] .tb-button {
+  --tb-pad: 10px;
   width: 40px;
   height: 40px;
   border-radius: 9999px;
   color: var(--ink);
+}
+/* An icon with an arrow is a wider pill, so its highlight goes around both. */
+:root[data-look='wollo'] .tb-button.with-chevron {
+  width: auto;
+  padding-right: 8px;
+}
+:root[data-look='wollo'] .tb-button.split-chevron {
+  width: 24px;
+  padding: 0;
 }
 :root[data-look='wollo'] .tb-button.pressed {
   background: var(--bg-solid);
@@ -391,9 +408,12 @@
     gap: 4px;
   }
   :root[data-look='wollo'] .menubar-button {
-    padding: 0 8px;
+    padding: 0 7px;
   }
   :root[data-look='wollo'] .tb-button {
+    --tb-pad: 8px;
+  }
+  :root[data-look='wollo'] .tb-button:not(.with-chevron) {
     width: 36px;
   }
   :root[data-look='wollo']:not([data-platform='web']) .commandbar {
@@ -409,6 +429,9 @@
     padding: 0 8px;
   }
   :root[data-look='wollo'] .side-main .tb-button {
+    --tb-pad: 8px;
+  }
+  :root[data-look='wollo'] .side-main .tb-button:not(.with-chevron) {
     width: 36px;
   }
 }
@@ -420,6 +443,7 @@
   background: var(--stroke);
 }
 :root[data-look='wollo'] .page-field input,
+:root[data-look='wollo'] .straighten-angle input,
 :root[data-look='wollo'] .field input,
 :root[data-look='wollo'] .field select {
   height: 40px;
@@ -436,7 +460,7 @@
   box-shadow: inset 0 0 0 1px var(--stroke);
   padding: 0 16px;
 }
-:root[data-look='wollo'] :is(.page-field input, .search-field, .field input, .field select):is(:focus, :focus-within) {
+:root[data-look='wollo'] :is(.page-field input, .straighten-angle input, .search-field, .field input, .field select):is(:focus, :focus-within) {
   border: 0;
   box-shadow: inset 0 0 0 2px var(--accent);
 }
@@ -448,6 +472,17 @@
   box-shadow: 0 0 0 1px var(--stroke);
 }
 :root[data-look='wollo'] .menu {
+  padding: 8px;
+}
+/* Their shadow is already a 1px line; a border as well would double it. */
+:root[data-look='wollo'] :is(.model-controls, .straighten-bar, .note-editor) {
+  border: 0;
+}
+/* Words and swatches need more room inside round corners than menu rows, which have their own. */
+:root[data-look='wollo'] .flyout {
+  padding: 14px;
+}
+:root[data-look='wollo'] .flyout:has(> :is(.width-list, .shape-grid)) {
   padding: 8px;
 }
 :root[data-look='wollo'] .menu-item {
@@ -525,7 +560,7 @@
   background: var(--subtle);
 }
 :root[data-look='wollo'] .shortcut-key {
-  height: 32px;
+  min-height: 32px;
   border-radius: 10px;
   font-family: inherit;
   font-size: 13px;
@@ -584,6 +619,10 @@
   border-radius: 28px;
   background: var(--subtle);
   overflow: hidden;
+}
+/* All of its grab area inside, as the rounded panel cuts off what is outside. */
+:root[data-look='wollo'] .sidebar-resizer {
+  right: 0;
 }
 :root[data-look='wollo'] .sidebar-tabs {
   justify-content: center;
@@ -729,6 +768,16 @@
   border: 0;
   border-radius: 20px;
   background: var(--subtle);
+}
+/* The desktop app's bars are pills 6px apart; the bar's own padding keeps the page below clear. */
+:root[data-look='wollo']:not([data-platform='web']) .markup-toolbar {
+  margin: 6px 0 0;
+  padding: 0 10px;
+  border-radius: 9999px;
+}
+/* Rounded panels would cut off the ends of their scroll bars. */
+:root[data-look='wollo'] :is(.viewer *, .sidebar *, .side-pane *, .menu, .flyout)::-webkit-scrollbar-track {
+  margin-block: 16px;
 }
 
 /* ---------- Start screen ---------- */
@@ -1110,22 +1159,17 @@
     height: 48px;
     border-radius: 9999px;
   }
-  /* A dropdown keeps its icon centred in the round button; the chevron becomes a small badge. */
+  /* A dropdown is a pill with its arrow inside, as on the desktop. */
   :root[data-look='wollo'] .app > .markup-toolbar .tb-button.with-chevron {
-    justify-content: center;
-    padding: 0;
-  }
-  :root[data-look='wollo'] .app > .markup-toolbar .with-chevron:not(.split-chevron) .chevron {
-    position: absolute;
-    right: 3px;
-    bottom: 7px;
-    margin: 0;
-    color: inherit;
+    --tb-pad: 14px;
+    width: auto;
+    padding: 0 10px 0 var(--tb-pad);
   }
   /* The dropdown half of the highlighter: a slim chevron, never an empty black circle. */
   :root[data-look='wollo'] .app > .markup-toolbar .tb-button.split-chevron {
     width: 24px;
     margin-left: -6px;
+    padding: 0;
     background: transparent;
     color: var(--ink);
   }
@@ -1139,6 +1183,13 @@
     left: 50%;
     bottom: 6px;
     translate: -50% 0;
+  }
+  :root[data-look='wollo'] .app > .markup-toolbar .with-chevron .swatch-bar {
+    left: calc(var(--tb-pad) + 1px);
+    translate: none;
+  }
+  :root[data-look='wollo'] .app > .markup-toolbar .sig-menu {
+    width: auto;
   }
   /* Colours fill the sheet's width, centred, with finger-sized dots. */
   :root[data-look='wollo'] .app > .markup-toolbar .swatches {
@@ -1394,6 +1445,12 @@
   /* Clear of the floating dock. */
   :root:has(.phone-dock) .model-controls {
     bottom: 100px;
+  }
+  :root:has(.phone-dock, .app > .markup-toolbar) .toasts {
+    bottom: 100px;
+  }
+  :root:has(.model-controls) .toasts {
+    bottom: 160px;
   }
   :root[data-look='wollo'] .office-scroller {
     padding-bottom: 96px;

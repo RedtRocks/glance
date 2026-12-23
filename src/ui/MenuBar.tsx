@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { commandById, isVisible, keysFor, runCommand } from '../state/commands'
 import { displayCombo } from '../core/shortcuts'
 import { menuOpen } from '../state/ui'
@@ -10,6 +10,7 @@ import { Icon } from './Icon'
 import { KindIcon } from './KindIcon'
 import { msg, t } from '../i18n'
 import { isMenuBarMenu } from '../core/menus'
+import { useInWindow } from './useInWindow'
 
 /** A command id, '-' for a separator, or '#Heading' for a group heading. */
 type Entry = string
@@ -108,8 +109,19 @@ export function visibleEntries(items: Entry[]): Entry[] {
 /** File → Open Recent, opening to the side. */
 function RecentMenu({ onDone }: { onDone: () => void }) {
   const [open, setOpen] = useState(false)
+  const entry = useRef<HTMLDivElement>(null)
+  const list = useRef<HTMLDivElement>(null)
+  // Fixed beside its row: a File menu that scrolls would cut it off.
+  useLayoutEffect(() => {
+    if (!open || !list.current) return
+    const row = entry.current!.getBoundingClientRect()
+    const menu = list.current
+    const left = row.right + 2 + menu.offsetWidth > innerWidth - 8 ? row.left - 2 - menu.offsetWidth : row.right + 2
+    menu.style.left = `${Math.max(8, left)}px`
+    menu.style.top = `${Math.max(8, Math.min(row.top - 5, innerHeight - 8 - menu.offsetHeight))}px`
+  }, [open])
   return (
-    <div class="menu-entry" onPointerEnter={() => setOpen(true)} onPointerLeave={() => setOpen(false)}>
+    <div class="menu-entry" ref={entry} onPointerEnter={() => setOpen(true)} onPointerLeave={() => setOpen(false)}>
       <button
         class="menu-item"
         role="menuitem"
@@ -130,7 +142,7 @@ function RecentMenu({ onDone }: { onDone: () => void }) {
         <span class="menu-keys"><Icon name="right" size={12} /></span>
       </button>
       {open && (
-        <div class="menu submenu plain" role="menu">
+        <div class="menu submenu fixed plain" role="menu" ref={list}>
           {recent.value.map(({ path }) => (
             <button key={path} class="menu-item" role="menuitem" title={path} onClick={() => (onDone(), void openFiles([path]))}>
               <span class="menu-label"><KindIcon name={path} /> {baseName(path)}</span>
@@ -168,8 +180,10 @@ export function MenuItems({ items, onDone, beside }: { items: Entry[]; onDone: (
   const shown = visibleEntries(items)
   // The column for check marks takes no room in menus without any.
   const plain = !shown.some((id) => commandById.get(id)?.checked)
+  const ref = useRef<HTMLDivElement>(null)
+  useInWindow(ref)
   return (
-    <div class={`menu ${plain ? 'plain' : ''}`} role="menu" onKeyDown={(e) => menuKey(e, beside)}>
+    <div ref={ref} class={`menu ${plain ? 'plain' : ''}`} role="menu" onKeyDown={(e) => menuKey(e, beside)}>
       {shown.map((id, i) => {
         if (id === RECENT) return <RecentMenu key={i} onDone={onDone} />
         if (id === '-') return <div key={i} class="menu-sep" role="separator" />
