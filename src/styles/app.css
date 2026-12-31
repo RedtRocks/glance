@@ -181,11 +181,24 @@ select optgroup {
   outline-offset: -2px;
 }
 .tab-title {
+  display: flex;
   flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  min-width: 0;
   white-space: nowrap;
   font-size: 12px;
+}
+/* The folder tells two files of one name apart, so a long name gives way first. */
+.tab-name,
+.tab-folder {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tab-name {
+  min-width: 2ch;
+}
+.tab-title .tab-folder {
+  flex: 0 0 auto;
+  max-width: 60%;
 }
 .tab-dirty {
   color: var(--accent);
@@ -196,6 +209,7 @@ select optgroup {
 .tab-close,
 .tab-new,
 .tab-collapse,
+.tab-side,
 .icon-button {
   display: inline-grid;
   place-items: center;
@@ -209,6 +223,7 @@ select optgroup {
 .tab-close:hover,
 .tab-new:hover,
 .tab-collapse:hover,
+.tab-side:hover,
 .icon-button:hover {
   background: var(--subtle-hover);
   color: var(--text);
@@ -219,11 +234,84 @@ select optgroup {
 .tab-spacer {
   flex: 1;
 }
-.tabstrip > .tab-collapse {
+.tabstrip > :is(.tab-collapse, .tab-side) {
   flex: none;
   margin: 0 0 5px;
 }
-/* Collapsed tabs across the top: the others shrink to their icons, the open one keeps its name. */
+/* Collapsed tabs back for a page drag (App.tsx): over the command bar, so nothing under the
+   pointer moves. */
+.app .chrome > .tabstrip.floating {
+  position: absolute;
+  z-index: 40;
+  top: 0;
+  left: 0;
+  right: 0;
+  background: var(--flyout);
+  box-shadow: var(--shadow-flyout);
+}
+/* The folder of a file whose name another tab has too. */
+.tab-folder {
+  margin-left: 4px;
+  color: var(--text-3);
+}
+/* Collapsed top tabs: a button beside the menus lists the open files (TabSwitcher.tsx). */
+.tab-switcher {
+  position: relative;
+  flex: none;
+}
+.tab-switch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 220px;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius);
+  background: var(--layer);
+}
+.tab-switch:hover,
+.tab-switch.active {
+  background: var(--subtle-hover);
+}
+/* Beside the menus in the smallest windows, where the menu bar needs the room. */
+.commandbar.wrapped .tab-switch {
+  max-width: 168px;
+}
+.tab-switch .tab-title {
+  flex: 0 1 auto;
+}
+.tab-count {
+  flex: none;
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 9999px;
+  background: var(--subtle-hover);
+  font-size: 12px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.tab-menu {
+  max-width: min(420px, calc(100vw - 16px));
+}
+.tab-row .menu-item {
+  padding-right: 44px;
+}
+.tab-row .menu-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tab-row .menu-item[aria-checked='true'] {
+  background: var(--subtle-hover);
+  font-weight: 600;
+}
+.tab-row .tab-close {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  translate: 0 -50%;
+}
+/* Collapsed tabs in the browser version: the others shrink to their icons, the open one keeps its name. */
 .tabstrip.collapsed:not(.vertical) .tab:not(.active) {
   min-width: 0;
   width: 40px;
@@ -280,6 +368,17 @@ select optgroup {
   padding: 0 12px;
   border-radius: var(--radius-lg);
 }
+/* At the foot of side tabs: back to the top of the window. */
+.tabstrip.vertical .tab-side {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  width: auto;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: var(--radius-lg);
+}
 .tab-head {
   display: flex;
   gap: 4px;
@@ -308,7 +407,7 @@ select optgroup {
 .tabstrip.vertical.collapsed :is(.tab-title, .tab-close, .tab-dirty, .tab-new-label) {
   display: none;
 }
-.tabstrip.vertical.collapsed :is(.tab, .tab-new, .tab-collapse) {
+.tabstrip.vertical.collapsed :is(.tab, .tab-new, .tab-collapse, .tab-side) {
   justify-content: center;
   width: auto;
   padding: 0;
@@ -323,7 +422,7 @@ select optgroup {
   .tabstrip.vertical :is(.tab-title, .tab-close, .tab-dirty, .tab-new-label) {
     display: none;
   }
-  .tabstrip.vertical :is(.tab, .tab-new) {
+  .tabstrip.vertical :is(.tab, .tab-new, .tab-side) {
     justify-content: center;
     padding: 0;
   }
@@ -350,7 +449,8 @@ select optgroup {
 }
 .commandbar.wrapped .toolbar {
   flex-basis: 100%;
-  height: 44px;
+  flex-wrap: wrap;
+  min-height: 44px;
 }
 :root[data-material='mica'] .commandbar {
   background: var(--layer);
@@ -634,6 +734,13 @@ select optgroup {
 /* A search needs room for its text, the count and the arrows; CommandBar makes a second line. */
 .tb-item.tb-search:has(.search-step) {
   min-width: 232px;
+}
+/* Smaller still before the toolbar takes a third line. */
+@media (max-width: 700px) {
+  .commandbar .tb-item.tb-search:not(:has(.search-step)) {
+    flex: 0 1 92px;
+    min-width: 92px;
+  }
 }
 .tb-search .search-field {
   max-width: calc(100% - 6px);
@@ -3257,43 +3364,10 @@ input[type='range'] {
 
 /* ---------- Phones and small tablets ----------
    The browser version (web/) runs the same UI on a phone, where the window is a
-   fraction of a desktop one and fingers need bigger targets. The menu bar and the
-   toolbar each scroll sideways instead of overflowing, and the sidebar slides over
-   the document instead of taking a column of its own. */
+   fraction of a desktop one and fingers need bigger targets. The sidebar and the panels
+   slide over the document instead of taking a column of their own, as they do in a small
+   desktop window, whose menu bar and toolbar CommandBar.tsx puts on two lines. */
 @media (max-width: 700px) {
-  .commandbar {
-    flex-wrap: wrap;
-    height: auto;
-    gap: 0;
-    padding: 0;
-  }
-  .menubar,
-  .toolbar {
-    width: 100%;
-    overflow-x: auto;
-    overflow-y: hidden;
-    scrollbar-width: none;
-    padding: 2px 4px;
-  }
-  .menubar::-webkit-scrollbar,
-  .toolbar::-webkit-scrollbar,
-  .tabstrip::-webkit-scrollbar {
-    display: none;
-  }
-  .menubar {
-    border-bottom: 1px solid var(--stroke);
-  }
-  .menubar-entry,
-  .tb-item {
-    flex: none;
-  }
-  /* A flexible space would push everything after it out of reach when scrolling. */
-  .tb-item.tb-spacer {
-    display: none;
-  }
-  .tb-search {
-    min-width: 160px;
-  }
   .menu,
   .overflow-menu {
     max-width: calc(100vw - 16px);

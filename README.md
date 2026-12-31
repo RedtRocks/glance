@@ -164,7 +164,7 @@ Click a group to open it. Everything listed works today.
 <details>
 <summary><b>Look, shortcuts and Windows integration</b></summary>
 
-- Customize tab: colour-wheel window colours with gradients and grain, tabs on top or down the side, collapsible tabs, and the Glance (Wollo) or Windows 11 look
+- Customize tab: colour-wheel window colours with gradients and grain, tabs on top or down the side (one click on the tab bar), tabs that fold away into a button, and the Glance (Wollo) or Windows 11 look
 - Context-aware toolbar you can customise, and rebindable keyboard shortcuts (Windows conventions, common Mac shortcuts, Photoshop-style single-key tools)
 - Touchpad and touchscreen gestures: pinch to zoom, double-tap, swipe between pages and photos, two-finger orbit for 3D models
 - Explorer right-click menu: Open in Glance, Combine into PDF, Remove Location Info. Explorer thumbnails for PDF, RAW, PSD and more

@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { activeId } from '../state/documents'
 import { findQuery } from '../state/ui'
 import { MenuBar } from './MenuBar'
+import { TabSwitcher } from './TabSwitcher'
 import { Toolbar } from './Toolbar'
 
 /** How far the menu bar and toolbar run past the bar's inner edge, in px (0 when they fit). */
@@ -9,7 +10,7 @@ function overrun(bar: HTMLElement): number {
   const style = getComputedStyle(bar)
   const edge = bar.getBoundingClientRect().right - parseFloat(style.paddingRight)
   let right = 0
-  for (const item of bar.querySelectorAll<HTMLElement>('.menubar-entry, .tb-item')) {
+  for (const item of bar.querySelectorAll<HTMLElement>('.tab-switch, .menubar-entry, .tb-item')) {
     if (item.offsetParent) right = Math.max(right, item.getBoundingClientRect().right)
   }
   return Math.max(0, Math.ceil(right - edge))
@@ -18,9 +19,9 @@ function overrun(bar: HTMLElement): number {
 /**
  * The menu bar and toolbar on one line, or on two when a narrow window (or side tabs, or a
  * long custom toolbar) leaves too little room, so More and the last buttons never fall off
- * the end.
+ * the end. `tabs`: the tabs across the top are collapsed, so a button here lists the files.
  */
-export function CommandBar() {
+export function CommandBar({ tabs = false }: { tabs?: boolean }) {
   const ref = useRef<HTMLDivElement>(null)
   const [wrapped, setWrapped] = useState(false)
   // The bar width that fits everything on one line, learned when it last overran.
@@ -59,7 +60,7 @@ export function CommandBar() {
     need.current = 0
     setWrapped(false)
     setTries((n) => n + 1)
-  }, [activeId.value, !!findQuery.value])
+  }, [activeId.value, !!findQuery.value, tabs])
   useLayoutEffect(() => {
     const bar = ref.current
     if (!bar || wrapped) return
@@ -72,6 +73,7 @@ export function CommandBar() {
 
   return (
     <div ref={ref} class={`commandbar ${wrapped ? 'wrapped' : ''}`}>
+      {tabs && <TabSwitcher />}
       <MenuBar />
       <Toolbar />
     </div>

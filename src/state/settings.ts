@@ -20,7 +20,7 @@ export interface Settings {
   grain: number
   /** Tabs across the top, or down the left side (desktop app). */
   tabs: 'top' | 'side'
-  /** Tabs shrink to their icons (View → Collapse Tabs). */
+  /** Top tabs fold into a button in the command bar; side tabs shrink to their icons (View → Collapse Tabs). */
   tabsCollapsed: boolean
   /** Invert PDF pages while the app is dark (Preview's "dark appearance for PDFs"). */
   darkPdf: boolean

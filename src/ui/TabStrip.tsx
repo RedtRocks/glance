@@ -1,11 +1,13 @@
 import { useLayoutEffect, useRef } from 'preact/hooks'
+import { folderHints } from '../core/tabNames'
 import { activeId, docs, moveDoc, type Doc } from '../state/documents'
-import { contextMenu } from '../state/ui'
+import { contextMenu, type ContextMenuItem } from '../state/ui'
+import * as platform from '../platform'
 import { closeDoc, openWithDialog } from '../state/actions'
 import { Icon } from './Icon'
 import { KindIcon } from './KindIcon'
 import { commandItems } from './documentMenu'
-import { keysFor } from '../state/commands'
+import { keysFor, runCommand } from '../state/commands'
 import { displayCombo } from '../core/shortcuts'
 import { dropTabId } from './dragState'
 import { settings, updateSettings } from '../state/settings'
@@ -16,10 +18,26 @@ function openTip(): string {
   return k ? t('Open ({shortcut})', { shortcut: displayCombo(k) }) : t('Open')
 }
 
-function collapseTip(collapsed: boolean): string {
-  const label = collapsed ? t('Expand tabs') : t('Collapse tabs')
-  const k = keysFor('view.collapseTabs')[0]
+function tip(label: string, command: string): string {
+  const k = keysFor(command)[0]
   return k ? t('{label} ({shortcut})', { label, shortcut: displayCombo(k) }) : label
+}
+
+/** Runs a command that swaps the tab bar for another control, and moves a keyboard user's focus there. */
+export function changeTabs(command: 'view.collapseTabs' | 'view.sideTabs'): void {
+  const keyboard = !!document.activeElement?.matches(':focus-visible')
+  void runCommand(command)
+  if (keyboard) requestAnimationFrame(() => document.querySelector<HTMLElement>(command === 'view.sideTabs' ? '.tab-side, .tab-switch' : '.tab-switch, .tab-collapse')?.focus())
+}
+
+/** Menu items that collapse or move the tab bar. */
+export function tabBarItems(): ContextMenuItem[] {
+  const { tabs, tabsCollapsed } = settings.peek()
+  const keys = (id: string): string => (keysFor(id)[0] ? displayCombo(keysFor(id)[0]) : '')
+  return [
+    { label: tabsCollapsed ? t('Expand Tabs') : t('Collapse Tabs'), keys: keys('view.collapseTabs'), run: () => changeTabs('view.collapseTabs') },
+    { label: tabs === 'side' ? t('Move Tabs to the Top') : t('Move Tabs to the Side'), keys: keys('view.sideTabs'), run: () => changeTabs('view.sideTabs') }
+  ]
 }
 
 async function closeAll(list: Doc[]): Promise<void> {
@@ -42,7 +60,8 @@ function tabMenu(doc: Doc, x: number, y: number): void {
       { label: t('Close Tab'), run: () => closeDoc(doc) },
       { label: t('Close Other Tabs'), run: () => closeAll(list.filter((d) => d !== doc)), disabled: list.length < 2 },
       { label: t('Close Tabs After This One'), run: () => closeAll(after), disabled: !after.length },
-      ...(file.length ? (['-', ...file] as const) : [])
+      ...(file.length ? (['-', ...file] as const) : []),
+      ...(platform.isTauri ? (['-', ...tabBarItems()] as const) : [])
     ]
   }
 }
@@ -93,25 +112,35 @@ function tabKey(e: KeyboardEvent, doc: Doc): void {
 
 /**
  * `vertical`: the tabs run down the left side of the window (Settings → Customise → Tabs).
- * Collapsed tabs shrink to their icons; the open tab keeps its name when they run across the top.
+ * Collapsed side tabs shrink to their icons. Collapsed top tabs do too in the browser version;
+ * in the desktop app they leave the window (TabSwitcher) and come back `floating` over the
+ * command bar while pages are dragged.
  */
-export function TabStrip({ vertical = false }: { vertical?: boolean }) {
+export function TabStrip({ vertical = false, floating = false }: { vertical?: boolean; floating?: boolean }) {
   const list = docs.value
+  const hints = folderHints(list.map((d) => ({ name: d.name.value, path: d.path.value })))
   const strip = useRef<HTMLDivElement>(null)
   // More tabs than fit scroll; the open one is always in view.
   useLayoutEffect(() => {
     strip.current?.querySelector('.tab.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }, [activeId.value, list.length])
-  const collapsed = settings.value.tabsCollapsed
+  const collapsed = settings.value.tabsCollapsed && !floating
   const toggle = (
     <button
       class="tab-collapse"
       aria-label={collapsed ? t('Expand tabs') : t('Collapse tabs')}
       aria-pressed={collapsed}
-      title={collapseTip(collapsed)}
-      onClick={() => updateSettings({ tabsCollapsed: !collapsed })}
+      title={tip(collapsed ? t('Expand tabs') : t('Collapse tabs'), 'view.collapseTabs')}
+      onClick={() => (platform.isTauri ? changeTabs('view.collapseTabs') : updateSettings({ tabsCollapsed: !collapsed }))}
     >
-      <Icon name={vertical ? 'sidebar' : collapsed ? 'right' : 'left'} size={16} />
+      <Icon name={vertical ? 'sidebar' : platform.isTauri ? 'up' : collapsed ? 'right' : 'left'} size={16} />
+    </button>
+  )
+  const sideLabel = vertical ? t('Move tabs to the top') : t('Move tabs to the side')
+  const side = platform.isTauri && (
+    <button class="tab-side" aria-label={sideLabel} title={tip(sideLabel, 'view.sideTabs')} onClick={() => changeTabs('view.sideTabs')}>
+      <Icon name={vertical ? 'tabsTop' : 'tabsSide'} size={16} />
+      {vertical && <span class="tab-new-label">{t('Move to top')}</span>}
     </button>
   )
   const newTab = (
@@ -122,7 +151,13 @@ export function TabStrip({ vertical = false }: { vertical?: boolean }) {
   )
   return (
     <div
-      class={`tabstrip ${vertical ? 'vertical' : ''} ${collapsed ? 'collapsed' : ''}`}
+      class={`tabstrip ${vertical ? 'vertical' : ''} ${collapsed ? 'collapsed' : ''} ${floating ? 'floating' : ''}`}
+      onContextMenu={(e) => {
+        // The empty part of the bar; a tab has its own menu.
+        if (!platform.isTauri || (e.target as HTMLElement).closest('.tab, button')) return
+        e.preventDefault()
+        contextMenu.value = { x: e.clientX, y: e.clientY, items: tabBarItems() }
+      }}
     >
       {vertical && (
         <div class="tab-head">
@@ -139,7 +174,7 @@ export function TabStrip({ vertical = false }: { vertical?: boolean }) {
           if (!vertical && !e.deltaX && !e.ctrlKey) e.currentTarget.scrollLeft += e.deltaY
         }}
       >
-        {list.map((doc) => {
+        {list.map((doc, i) => {
           const active = doc.id === activeId.value
           return (
             <div
@@ -169,7 +204,10 @@ export function TabStrip({ vertical = false }: { vertical?: boolean }) {
               }}
             >
               <KindIcon name={doc.path.value ?? doc.name.value} />
-              <span class="tab-title">{doc.name.value}</span>
+              <span class="tab-title">
+                <span class="tab-name">{doc.name.value}</span>
+                {hints[i] && <span class="tab-folder">{hints[i]}</span>}
+              </span>
               {doc.dirty.value && <span class="tab-dirty" aria-label={t('Edited')}>•</span>}
               <button
                 class="tab-close"
@@ -186,6 +224,7 @@ export function TabStrip({ vertical = false }: { vertical?: boolean }) {
       </div>
       {!vertical && newTab}
       {!vertical && <span class="tab-spacer" />}
+      {side}
       {!vertical && toggle}
     </div>
   )
