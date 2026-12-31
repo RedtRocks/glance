@@ -253,7 +253,7 @@
 }
 :root[data-look='wollo'] .tabstrip.vertical {
   gap: 4px;
-  width: 208px;
+  width: 224px;
   margin: 16px 0 16px 16px;
   padding: 8px;
   border: 0;
@@ -263,15 +263,14 @@
 :root[data-look='wollo'] .side-main .chrome {
   padding-top: 8px;
 }
-:root[data-look='wollo'] .tabstrip.vertical .tab,
-:root[data-look='wollo'] .tabstrip.vertical .tab-new {
+:root[data-look='wollo'] .tabstrip.vertical :is(.tab, .tab-new, .tab-side) {
   max-width: none;
   height: 44px;
 }
 :root[data-look='wollo'] .tabstrip.vertical .tab.active {
   background: var(--bg-solid);
 }
-:root[data-look='wollo'] .tabstrip.vertical .tab-new {
+:root[data-look='wollo'] .tabstrip.vertical :is(.tab-new, .tab-side) {
   width: auto;
   margin: 0;
   padding: 0 16px;
@@ -288,10 +287,13 @@
 :root[data-look='wollo'] .tabstrip.vertical.collapsed {
   width: 76px;
 }
-:root[data-look='wollo'] .tabstrip.vertical.collapsed :is(.tab, .tab-new) {
+:root[data-look='wollo'] .tabstrip.vertical.collapsed .tab-collapse {
+  width: auto;
+}
+:root[data-look='wollo'] .tabstrip.vertical.collapsed :is(.tab, .tab-new, .tab-side) {
   padding: 0;
 }
-:root[data-look='wollo'] .chrome > .tabstrip > .tab-collapse {
+:root[data-look='wollo'] .chrome > .tabstrip > :is(.tab-collapse, .tab-side) {
   width: 44px;
   height: 44px;
   margin: 0;
@@ -305,7 +307,7 @@
   :root[data-look='wollo'] .tabstrip.vertical {
     width: 76px;
   }
-  :root[data-look='wollo'] .tabstrip.vertical :is(.tab, .tab-new) {
+  :root[data-look='wollo'] .tabstrip.vertical :is(.tab, .tab-new, .tab-side) {
     padding: 0;
   }
 }
@@ -320,6 +322,9 @@
 /* Tabs keep enough of their name to tell them apart; past that the bar scrolls. */
 :root[data-look='wollo'] .tabstrip:not(.vertical, .collapsed) .tab {
   min-width: 136px;
+}
+:root[data-look='wollo'] .tabstrip:not(.vertical, .collapsed) .tab:has(.tab-folder) {
+  min-width: 184px;
 }
 :root[data-look='wollo'] .tab.active {
   background: var(--bg-solid);
@@ -389,6 +394,39 @@
 :root[data-look='wollo']:not([data-platform='web']) .side-main .commandbar {
   margin-top: 0;
 }
+:root[data-look='wollo'] .chrome > .tabstrip.floating {
+  top: 16px;
+  left: 16px;
+  right: 16px;
+  background: var(--flyout);
+}
+/* With the tabs collapsed the command bar starts the window, as beside side tabs. */
+:root[data-look='wollo']:not([data-platform='web']) .chrome > .commandbar:first-child {
+  margin-top: 0;
+}
+:root[data-look='wollo'] .hide-top-bar {
+  border-radius: 9999px;
+  color: var(--ink);
+}
+/* Hidden top bar: only the gutter is left above the document. */
+:root[data-look='wollo']:not([data-platform='web']) .chrome:empty {
+  padding-bottom: 0;
+}
+:root[data-look='wollo'][data-gradient] .chrome.top-over {
+  background: var(--window-gradient), var(--bg-solid);
+}
+:root[data-look='wollo'] .tab-switch {
+  height: 40px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--bg-solid);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--stroke);
+}
+:root[data-look='wollo'] .commandbar:has(> .tab-switcher) {
+  padding-left: 10px;
+}
 /* On two lines the toolbar pill becomes a rounded panel. */
 :root[data-look='wollo'] .commandbar.wrapped {
   height: auto;
@@ -398,8 +436,12 @@
 :root[data-look='wollo']:not([data-platform='web']) .commandbar.wrapped {
   border-radius: 28px;
 }
-:root[data-look='wollo'] .commandbar.wrapped :is(.menubar, .toolbar) {
+:root[data-look='wollo'] .commandbar.wrapped .menubar {
   height: 48px;
+}
+:root[data-look='wollo'] .commandbar.wrapped .toolbar {
+  height: auto;
+  min-height: 48px;
 }
 /* A narrower window gets tighter spacing, so the whole toolbar, More included, stays in view.
    Side tabs leave the toolbar less room, so they tighten it sooner. */
@@ -433,6 +475,53 @@
   }
   :root[data-look='wollo'] .side-main .tb-button:not(.with-chevron) {
     width: 36px;
+  }
+}
+/* The smallest desktop windows: slimmer gutters, not the phone layout's none. */
+@media (max-width: 700px) {
+  :root[data-look='wollo']:not([data-platform='web']) .chrome,
+  :root[data-look='wollo']:not([data-platform='web']) .side-main .chrome {
+    padding: 8px;
+  }
+  :root[data-look='wollo']:not([data-platform='web']) .workspace {
+    gap: 8px;
+    padding: 0 8px 8px;
+  }
+  /* Panels over the document keep to the same gutters. */
+  :root[data-look='wollo']:not([data-platform='web']) .workspace > :is(.side-pane, .ai-pane) {
+    right: 8px;
+    bottom: 8px;
+    max-width: calc(100% - 16px);
+    border-radius: 20px;
+    overflow: hidden;
+  }
+  :root[data-look='wollo']:not([data-platform='web']) .workspace > .sidebar {
+    left: 8px;
+    bottom: 8px;
+    background: var(--flyout);
+  }
+  :root[data-look='wollo']:not([data-platform='web']) .workspace > .scrim {
+    inset: 0 8px 8px;
+    border-radius: 28px;
+  }
+  :root[data-look='wollo'] .commandbar .toolbar {
+    gap: 0;
+  }
+  :root[data-look='wollo'] .commandbar .search-field:not(.expanded) {
+    padding: 0 12px;
+  }
+  :root[data-look='wollo'] .commandbar .tb-button:not(.with-chevron, .split-chevron) {
+    width: 34px;
+  }
+  :root[data-look='wollo'] .chrome > .tabstrip.floating {
+    top: 8px;
+    left: 8px;
+    right: 8px;
+  }
+  :root[data-look='wollo'] .tabstrip.vertical {
+    width: 60px;
+    margin: 8px 0 8px 8px;
+    padding: 4px;
   }
 }
 /* A squeezed search box trails off rather than cutting its placeholder mid-letter. */
@@ -1131,14 +1220,14 @@
 
 /* On a phone the markup toolbar becomes a tray under the thumb, scrolling sideways. */
 @media (max-width: 700px) {
-  :root[data-look='wollo'] .chrome {
+  :root[data-look='wollo'][data-platform='web'] .chrome {
     padding: 0;
   }
-  :root[data-look='wollo'] .workspace {
+  :root[data-look='wollo'][data-platform='web'] .workspace {
     padding: 0;
     gap: 0;
   }
-  :root[data-look='wollo'] .viewer {
+  :root[data-look='wollo'][data-platform='web'] .viewer {
     border-radius: 0;
   }
   :root[data-look='wollo'] .app > .markup-toolbar {
@@ -1452,13 +1541,13 @@
   :root:has(.model-controls) .toasts {
     bottom: 160px;
   }
-  :root[data-look='wollo'] .office-scroller {
+  :root[data-look='wollo'][data-platform='web'] .office-scroller {
     padding-bottom: 96px;
   }
-  :root[data-look='wollo'] .sheet-tabs {
+  :root[data-look='wollo'][data-platform='web'] .sheet-tabs {
     margin-bottom: 88px;
   }
-  :root[data-look='wollo'] .office-word .docx-wrapper {
+  :root[data-look='wollo'][data-platform='web'] .office-word .docx-wrapper {
     padding: 12px 0 96px;
   }
 }

@@ -4,6 +4,14 @@ What changed in each version of Glance, newest first. Downloads for every versio
 
 <!-- The Release workflow publishes the section for the version it releases (scripts/release-notes.ts). Add a line under the top "## New in" section for anything users will notice. -->
 
+## New in 0.7.2
+
+- **Hide the whole top bar.** The arrow at the end of the toolbar, **View → Hide Top Bar** or Ctrl+F1 hides the tabs, menus and toolbar together, so even a small window is nearly all document. Rest the pointer at the top edge and they slide in over the document, then leave again. The small handle at the top, or Ctrl+F1, puts them back for good.
+- **Fold just the tabs away.** The arrow at the end of the tabs (Ctrl+Shift+B) now hides the whole tab bar and gives its room to the document. A button beside the menus shows the open file and how many are open; press it to switch, close or open files. The tabs come back by themselves while you drag pages to another file.
+- **Tabs on the side, one click away.** A new button at the end of the tabs moves them down the left side of the window, and one at the foot of the side tabs moves them back. It is also in the **View** menu, on a right-click on the tabs, and on Ctrl+Shift+E.
+- **Small windows look right again.** In a narrow window the toolbar was cut in half, the menus were cut off and the bars ran into the window's edges. Everything now fits, down to the smallest size the window can have.
+- **Tell files with the same name apart.** When two open files share a name, their tabs also show the folder each one is in.
+
 ## New in 0.7.1
 
 - **Glance opens again after an AI app used it.** When Claude or another AI app had started Glance in the background, opening a file from File Explorer did nothing: the file went to Glance's hidden window. Now the window appears and the file opens.

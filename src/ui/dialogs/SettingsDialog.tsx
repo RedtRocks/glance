@@ -241,7 +241,7 @@ export function SettingsDialog() {
             <ColourPanel />
           </div>
           {platform.isTauri && (
-            <SettingsCard icon="tabs" title={t('Tabs')} description={t('Show open files across the top, or down the left side.')}>
+            <SettingsCard icon="tabs" title={t('Tabs')} description={t('Show open files across the top, or down the left side. The button at the end of the tabs does the same.')}>
               <select value={s.tabs} onChange={(e) => updateSettings({ tabs: (e.target as HTMLSelectElement).value as 'top' | 'side' })}>
                 <option value="top">{t('Top')}</option>
                 <option value="side">{t('Side')}</option>
@@ -249,8 +249,13 @@ export function SettingsDialog() {
             </SettingsCard>
           )}
           {platform.isTauri && (
-            <SettingsCard icon="tabs" title={t('Collapse tabs')} description={t('Shrink tabs to their icons to give the document more room. View → Collapse Tabs does the same.')}>
+            <SettingsCard icon="tabs" title={t('Collapse tabs')} description={t('Give the document more room. Tabs across the top fold into a button beside the menus; tabs down the side shrink to their icons.')}>
               <Toggle checked={s.tabsCollapsed} label={t('Collapse tabs')} onChange={(v) => updateSettings({ tabsCollapsed: v })} />
+            </SettingsCard>
+          )}
+          {platform.isTauri && (
+            <SettingsCard icon="up" title={t('Hide top bar')} description={t('Give the whole window to the document. Tabs, menus and toolbar slide in when you move the pointer to the top edge.')}>
+              <Toggle checked={s.topBarHidden} label={t('Hide top bar')} onChange={(v) => updateSettings({ topBarHidden: v })} />
             </SettingsCard>
           )}
           {platform.isTauri && (

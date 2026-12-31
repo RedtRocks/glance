@@ -24,6 +24,7 @@ import { OpeningOverlay } from './web/FileLoader'
 import { PageCounter, PhoneBar, PhoneDock, PhoneSearch, PhoneSheets } from './web/PhoneShell'
 import { CommandBar } from './CommandBar'
 import { TabStrip } from './TabStrip'
+import { HiddenTopBar } from './HiddenTopBar'
 import { Sidebar } from './sidebar/Sidebar'
 import { PdfView } from './views/PdfView'
 import { ImageView } from './views/ImageView'
@@ -44,7 +45,7 @@ import { versionsOpen } from '../state/versions'
 import { batchOpen } from '../state/batch'
 import { useShortcuts } from './useShortcuts'
 import { useFileDrop } from './useFileDrop'
-import { fileDragOver } from './dragState'
+import { fileDragOver, pageDrag } from './dragState'
 import { MarkupToolbar } from './markup/MarkupToolbar'
 import { SignatureDialog } from './markup/SignatureDialog'
 import { RedactionBar } from './RedactionBar'
@@ -221,16 +222,30 @@ export function App() {
   }, [doc, doc?.name.value, doc?.dirty.value])
 
   const sideTabs = !phone && !platform.isWeb && settings.value.tabs === 'side' && docs.value.length > 0
-  const desktopChrome = (
-    <header class="chrome">
-      {platform.isWeb ? <WebNav /> : !sideTabs && docs.value.length > 0 && <TabStrip />}
+  // Collapsed top tabs leave the window (CommandBar lists the files instead), except while pages
+  // are dragged, when the tabs are where they can be dropped.
+  const topTabs = !sideTabs && docs.value.length > 0
+  const folded = topTabs && settings.value.tabsCollapsed
+  const bars = (
+    <>
+      {platform.isWeb ? <WebNav /> : topTabs && (!folded || pageDrag.value) && <TabStrip floating={folded} />}
       {(platform.isTauri || doc) && (
-        <CommandBar />
+        <CommandBar tabs={!platform.isWeb && folded} />
       )}
-      <MarkupToolbar />
-      <UpdateBar />
-      <DefaultAppBar />
-    </header>
+    </>
+  )
+  // Markup tools and notices stay in place while the bar is hidden: they are there on request.
+  const barHidden = platform.isTauri && settings.value.topBarHidden && docs.value.length > 0
+  const desktopChrome = (
+    <>
+      {barHidden && <HiddenTopBar>{bars}</HiddenTopBar>}
+      <header class="chrome">
+        {!barHidden && bars}
+        <MarkupToolbar />
+        <UpdateBar />
+        <DefaultAppBar />
+      </header>
+    </>
   )
 
   return (

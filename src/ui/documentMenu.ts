@@ -3,6 +3,7 @@ import { PdfDoc, type Doc } from '../state/documents'
 import { runSearch } from '../state/find'
 import { commandById, isEnabled, isVisible, keysFor, runCommand } from '../state/commands'
 import { contextMenu, findOpen, findQuery, type ContextMenuItem } from '../state/ui'
+import { settings } from '../state/settings'
 import * as platform from '../platform'
 import { markSelection } from './markup/textSelection'
 import { t } from '../i18n'
@@ -56,5 +57,10 @@ export function documentMenu(e: MouseEvent, doc: Doc): void {
     commandItems('view.zoomToFit', 'view.actualSize'),
     commandItems('file.print', 'file.showInFolder', 'view.inspector')
   )
+  // The way back when the bar with the menus is hidden.
+  if (platform.isTauri && settings.peek().topBarHidden) {
+    const keys = keysFor('view.hideTopBar')[0]
+    items.push('-', { label: t('Show Top Bar'), keys: keys ? displayCombo(keys) : '', run: () => runCommand('view.hideTopBar') })
+  }
   if (items.length) contextMenu.value = { x: e.clientX, y: e.clientY, items }
 }
