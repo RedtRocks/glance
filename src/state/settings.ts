@@ -22,6 +22,8 @@ export interface Settings {
   tabs: 'top' | 'side'
   /** Top tabs fold into a button in the command bar; side tabs shrink to their icons (View → Collapse Tabs). */
   tabsCollapsed: boolean
+  /** Tabs, menus and toolbar wait above the window until called (View → Hide Top Bar). */
+  topBarHidden: boolean
   /** Invert PDF pages while the app is dark (Preview's "dark appearance for PDFs"). */
   darkPdf: boolean
   /** Page number field appears when a document has more pages than this. */
@@ -63,6 +65,7 @@ const DEFAULTS: Settings = {
   grain: 0,
   tabs: 'top',
   tabsCollapsed: false,
+  topBarHidden: false,
   darkPdf: false,
   pageNumberThreshold: DEFAULT_PAGE_NUMBER_THRESHOLD,
   toolbar: DEFAULT_TOOLBAR,
@@ -92,7 +95,8 @@ function withValidColours(s: Settings): Settings {
     strength: unit(s.strength, 0),
     grain: unit(s.grain, 0),
     tabs: s.tabs === 'side' ? 'side' : 'top',
-    tabsCollapsed: s.tabsCollapsed === true
+    tabsCollapsed: s.tabsCollapsed === true,
+    topBarHidden: s.topBarHidden === true
   }
 }
 

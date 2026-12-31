@@ -238,6 +238,68 @@ select optgroup {
   flex: none;
   margin: 0 0 5px;
 }
+/* ---------- Hidden top bar (HiddenTopBar.tsx) ---------- */
+.app,
+.side-main {
+  position: relative;
+}
+.top-over {
+  position: absolute;
+  z-index: 70;
+  top: 0;
+  left: 0;
+  right: 0;
+  background: var(--bg-solid);
+  /* Off the window rather than display: none, so Tab and Ctrl+F still reach it. */
+  transform: translateY(calc(-100% - 8px));
+  transition: transform 160ms cubic-bezier(0, 0, 0, 1);
+}
+.top-over.shown {
+  transform: none;
+  box-shadow: var(--shadow-flyout);
+}
+@media (prefers-reduced-motion: reduce) {
+  .top-over {
+    transition: none;
+  }
+}
+/* The strip along the window's top edge that calls the bar, with a handle to press. */
+.top-edge {
+  position: absolute;
+  z-index: 60;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 8px;
+}
+.top-handle {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 24px;
+  border: 1px solid var(--stroke);
+  border-top: 0;
+  border-radius: 0 0 12px 12px;
+  background: var(--flyout);
+  color: var(--text-2);
+  translate: -50% 0;
+}
+.top-handle:hover {
+  background: linear-gradient(var(--subtle-hover), var(--subtle-hover)), var(--flyout);
+  color: var(--text);
+}
+.icon-button.hide-top-bar {
+  flex: none;
+  width: 32px;
+  height: 32px;
+}
+.commandbar.wrapped .hide-top-bar {
+  margin-left: auto;
+}
+
 /* Collapsed tabs back for a page drag (App.tsx): over the command bar, so nothing under the
    pointer moves. */
 .app .chrome > .tabstrip.floating {
@@ -276,7 +338,7 @@ select optgroup {
 }
 /* Beside the menus in the smallest windows, where the menu bar needs the room. */
 .commandbar.wrapped .tab-switch {
-  max-width: 168px;
+  max-width: 148px;
 }
 .tab-switch .tab-title {
   flex: 0 1 auto;

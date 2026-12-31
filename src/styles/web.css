@@ -404,6 +404,17 @@
 :root[data-look='wollo']:not([data-platform='web']) .chrome > .commandbar:first-child {
   margin-top: 0;
 }
+:root[data-look='wollo'] .hide-top-bar {
+  border-radius: 9999px;
+  color: var(--ink);
+}
+/* Hidden top bar: only the gutter is left above the document. */
+:root[data-look='wollo']:not([data-platform='web']) .chrome:empty {
+  padding-bottom: 0;
+}
+:root[data-look='wollo'][data-gradient] .chrome.top-over {
+  background: var(--window-gradient), var(--bg-solid);
+}
 :root[data-look='wollo'] .tab-switch {
   height: 40px;
   padding: 0 12px;

@@ -5,6 +5,7 @@ import { contextMenu, type ContextMenuItem } from '../state/ui'
 import * as platform from '../platform'
 import { closeDoc, openWithDialog } from '../state/actions'
 import { Icon } from './Icon'
+import { withKeys } from './HiddenTopBar'
 import { KindIcon } from './KindIcon'
 import { commandItems } from './documentMenu'
 import { keysFor, runCommand } from '../state/commands'
@@ -16,11 +17,6 @@ import { t } from '../i18n'
 function openTip(): string {
   const k = keysFor('file.open')[0]
   return k ? t('Open ({shortcut})', { shortcut: displayCombo(k) }) : t('Open')
-}
-
-function tip(label: string, command: string): string {
-  const k = keysFor(command)[0]
-  return k ? t('{label} ({shortcut})', { label, shortcut: displayCombo(k) }) : label
 }
 
 /** Runs a command that swaps the tab bar for another control, and moves a keyboard user's focus there. */
@@ -130,15 +126,15 @@ export function TabStrip({ vertical = false, floating = false }: { vertical?: bo
       class="tab-collapse"
       aria-label={collapsed ? t('Expand tabs') : t('Collapse tabs')}
       aria-pressed={collapsed}
-      title={tip(collapsed ? t('Expand tabs') : t('Collapse tabs'), 'view.collapseTabs')}
+      title={withKeys(collapsed ? t('Expand tabs') : t('Collapse tabs'), 'view.collapseTabs')}
       onClick={() => (platform.isTauri ? changeTabs('view.collapseTabs') : updateSettings({ tabsCollapsed: !collapsed }))}
     >
-      <Icon name={vertical ? 'sidebar' : platform.isTauri ? 'up' : collapsed ? 'right' : 'left'} size={16} />
+      <Icon name={vertical ? 'sidebar' : collapsed ? 'right' : 'left'} size={16} />
     </button>
   )
   const sideLabel = vertical ? t('Move tabs to the top') : t('Move tabs to the side')
   const side = platform.isTauri && (
-    <button class="tab-side" aria-label={sideLabel} title={tip(sideLabel, 'view.sideTabs')} onClick={() => changeTabs('view.sideTabs')}>
+    <button class="tab-side" aria-label={sideLabel} title={withKeys(sideLabel, 'view.sideTabs')} onClick={() => changeTabs('view.sideTabs')}>
       <Icon name={vertical ? 'tabsTop' : 'tabsSide'} size={16} />
       {vertical && <span class="tab-new-label">{t('Move to top')}</span>}
     </button>

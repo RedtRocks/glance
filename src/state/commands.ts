@@ -246,6 +246,7 @@ export const COMMANDS: Command[] = [
     run: () => updateSettings({ darkPdf: !settings.value.darkPdf }),
     checked: () => settings.value.darkPdf
   },
+  { id: 'view.hideTopBar', label: msg('Hide Top Bar'), keys: ['Ctrl+F1'], run: () => updateSettings({ topBarHidden: !settings.value.topBarHidden }), enabled: () => !!activeDoc.value, checked: () => settings.value.topBarHidden },
   { id: 'view.collapseTabs', label: msg('Collapse Tabs'), keys: ['Ctrl+Shift+B'], run: () => updateSettings({ tabsCollapsed: !settings.value.tabsCollapsed }), checked: () => settings.value.tabsCollapsed },
   { id: 'view.sideTabs', label: msg('Tabs on the Side'), keys: ['Ctrl+Shift+E'], run: () => updateSettings({ tabs: settings.value.tabs === 'side' ? 'top' : 'side' }), checked: () => settings.value.tabs === 'side' },
   { id: 'view.fullscreen', label: msg('Full Screen'), keys: ['F11'], run: async () => platform.setFullscreen(!(await platform.isFullscreen())) },
@@ -426,7 +427,7 @@ for (const id of CHANGES_FILE) {
 // Desktop features need the Rust backend; shell integrations also need Windows.
 const DESKTOP_ONLY = [
   'file.newFromClipboard', 'file.newWindow', 'file.versions', 'file.batch', 'view.signatures',
-  'file.showInFolder', 'file.copyPath', 'go.previousImage', 'go.nextImage', 'view.customizeToolbar', 'view.collapseTabs', 'view.sideTabs', 'help.updates', 'tools.removeBackground', 'tools.copySubject'
+  'file.showInFolder', 'file.copyPath', 'go.previousImage', 'go.nextImage', 'view.customizeToolbar', 'view.hideTopBar', 'view.collapseTabs', 'view.sideTabs', 'help.updates', 'tools.removeBackground', 'tools.copySubject'
 ]
 const WINDOWS_ONLY = [
   'file.scan', 'file.openWith', 'file.makeDefault', 'image.setWallpaper', 'image.setLockScreen',

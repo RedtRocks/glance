@@ -254,6 +254,11 @@ export function SettingsDialog() {
             </SettingsCard>
           )}
           {platform.isTauri && (
+            <SettingsCard icon="up" title={t('Hide top bar')} description={t('Give the whole window to the document. Tabs, menus and toolbar slide in when you move the pointer to the top edge.')}>
+              <Toggle checked={s.topBarHidden} label={t('Hide top bar')} onChange={(v) => updateSettings({ topBarHidden: v })} />
+            </SettingsCard>
+          )}
+          {platform.isTauri && (
             <SettingsCard icon="edit" title={t('Toolbar')} description={t('Choose which buttons the toolbar shows, and in what order.')}>
               <button class="btn" onClick={() => void (customizeOpen.value = true)}>{t('Customize Toolbar…')}</button>
             </SettingsCard>

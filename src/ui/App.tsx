@@ -24,6 +24,7 @@ import { OpeningOverlay } from './web/FileLoader'
 import { PageCounter, PhoneBar, PhoneDock, PhoneSearch, PhoneSheets } from './web/PhoneShell'
 import { CommandBar } from './CommandBar'
 import { TabStrip } from './TabStrip'
+import { HiddenTopBar } from './HiddenTopBar'
 import { Sidebar } from './sidebar/Sidebar'
 import { PdfView } from './views/PdfView'
 import { ImageView } from './views/ImageView'
@@ -225,16 +226,26 @@ export function App() {
   // are dragged, when the tabs are where they can be dropped.
   const topTabs = !sideTabs && docs.value.length > 0
   const folded = topTabs && settings.value.tabsCollapsed
-  const desktopChrome = (
-    <header class="chrome">
+  const bars = (
+    <>
       {platform.isWeb ? <WebNav /> : topTabs && (!folded || pageDrag.value) && <TabStrip floating={folded} />}
       {(platform.isTauri || doc) && (
         <CommandBar tabs={!platform.isWeb && folded} />
       )}
-      <MarkupToolbar />
-      <UpdateBar />
-      <DefaultAppBar />
-    </header>
+    </>
+  )
+  // Markup tools and notices stay in place while the bar is hidden: they are there on request.
+  const barHidden = platform.isTauri && settings.value.topBarHidden && docs.value.length > 0
+  const desktopChrome = (
+    <>
+      {barHidden && <HiddenTopBar>{bars}</HiddenTopBar>}
+      <header class="chrome">
+        {!barHidden && bars}
+        <MarkupToolbar />
+        <UpdateBar />
+        <DefaultAppBar />
+      </header>
+    </>
   )
 
   return (

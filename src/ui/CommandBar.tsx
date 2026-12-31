@@ -3,6 +3,11 @@ import { activeId } from '../state/documents'
 import { findQuery } from '../state/ui'
 import { MenuBar } from './MenuBar'
 import { TabSwitcher } from './TabSwitcher'
+import { toggleTopBar, withKeys } from './HiddenTopBar'
+import { Icon } from './Icon'
+import { settings } from '../state/settings'
+import * as platform from '../platform'
+import { t } from '../i18n'
 import { Toolbar } from './Toolbar'
 
 /** How far the menu bar and toolbar run past the bar's inner edge, in px (0 when they fit). */
@@ -10,7 +15,7 @@ function overrun(bar: HTMLElement): number {
   const style = getComputedStyle(bar)
   const edge = bar.getBoundingClientRect().right - parseFloat(style.paddingRight)
   let right = 0
-  for (const item of bar.querySelectorAll<HTMLElement>('.tab-switch, .menubar-entry, .tb-item')) {
+  for (const item of bar.querySelectorAll<HTMLElement>('.tab-switch, .menubar-entry, .tb-item, .hide-top-bar')) {
     if (item.offsetParent) right = Math.max(right, item.getBoundingClientRect().right)
   }
   return Math.max(0, Math.ceil(right - edge))
@@ -71,11 +76,21 @@ export function CommandBar({ tabs = false }: { tabs?: boolean }) {
     }
   }, [wrapped, tries])
 
+  // Beside the menus on two lines, where there is room; else at the end.
+  const hidden = settings.value.topBarHidden
+  const label = hidden ? t('Keep top bar open') : t('Hide top bar')
+  const hide = platform.isTauri && activeId.value && (
+    <button key="hide" class="icon-button hide-top-bar" aria-label={label} title={withKeys(label, 'view.hideTopBar')} onClick={toggleTopBar}>
+      <Icon name={hidden ? 'pin' : 'up'} size={16} />
+    </button>
+  )
   return (
     <div ref={ref} class={`commandbar ${wrapped ? 'wrapped' : ''}`}>
       {tabs && <TabSwitcher />}
       <MenuBar />
+      {wrapped && hide}
       <Toolbar />
+      {!wrapped && hide}
     </div>
   )
 }
